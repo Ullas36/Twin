@@ -41,6 +41,12 @@ pnpm --filter @twin/mobile start
 docker compose up --build
 ```
 
+## Going live
+
+Sign-in and account connections need apps registered with Supabase, Google, Microsoft,
+Atlassian and GitHub. Follow [docs/SETUP.md](docs/SETUP.md); `pnpm --filter @twin/api doctor`
+checks the config and prints the redirect URIs to register.
+
 ## Principles
 
 1. **The user always gets a first step.** Every AI path falls back to the on-device rule planner.
