@@ -1,0 +1,26 @@
+{
+  "name": "twin-desktop",
+  "version": "0.1.0",
+  "description": "Twin: an AI body double for focused work. Desktop starter with local AI.",
+  "main": "src/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/planner.test.js && node test/watcher.test.js",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "get-windows": "^9.2.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.twin.desktop",
+    "productName": "Twin",
+    "mac": { "category": "public.app-category.productivity" },
+    "win": { "target": "nsis" },
+    "linux": { "target": "AppImage" }
+  }
+}
