@@ -1,12 +1,20 @@
 import pg from "pg";
-import type { Connection, OAuthState, Provider, SessionRecord, Store } from "./types.js";
+import type { AuditEvent, Connection, OAuthState, Provider, SessionRecord, Store } from "./types.js";
 
 const ms = (d: Date | null) => (d ? d.getTime() : undefined);
 
 export class PostgresStore implements Store {
   pool: pg.Pool;
-  constructor(url: string, max = 10) {
-    this.pool = new pg.Pool({ connectionString: url, max, idleTimeoutMillis: 30_000, statement_timeout: 5_000 });
+  constructor(url: string, max = 10, caCert?: string) {
+    // With a CA we verify the server certificate (Supabase, Neon, RDS). Without one, the
+    // connection string's sslmode decides (local Docker Postgres has no TLS).
+    const ssl = caCert ? { ca: caCert.replace(/\\n/g, "\n"), rejectUnauthorized: true } : undefined;
+    let connectionString = url;
+    if (caCert) { const u = new URL(url); u.searchParams.delete("sslmode"); connectionString = u.toString(); }
+    this.pool = new pg.Pool({ connectionString, ssl, max, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, statement_timeout: 5_000 });
+  }
+  async audit(e: AuditEvent) {
+    await this.pool.query("INSERT INTO audit_log (user_id, action, target, ip) VALUES ($1,$2,$3,$4)", [e.userId, e.action, e.target ?? null, e.ip ?? null]);
   }
   async ping() { await this.pool.query("SELECT 1"); }
   async putState(s: OAuthState) {
@@ -56,6 +64,7 @@ export class PostgresStore implements Store {
     const c = await this.pool.connect();
     try {
       await c.query("BEGIN");
+      // audit_log is kept as a security record; it holds no task text or tokens.
       for (const t of ["sessions", "connections", "oauth_states"]) await c.query(`DELETE FROM ${t} WHERE user_id=$1`, [u]);
       await c.query("COMMIT");
     } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }

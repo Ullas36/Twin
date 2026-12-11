@@ -1,0 +1,15 @@
+name: Keep-alive
+# Supabase pauses free projects after a week without activity. /readyz runs a query,
+# so one call a day keeps the database awake. Does nothing until API_URL is set.
+on:
+  schedule: [{ cron: "17 3 * * *" }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: vars.API_URL != ''
+    steps:
+      - run: |
+          for i in 1 2 3 4; do curl -fsS --max-time 90 "${{ vars.API_URL }}/readyz" && exit 0; sleep 30; done
+          exit 1

@@ -32,7 +32,11 @@ jobs:
         env: { POSTGRES_USER: twin, POSTGRES_PASSWORD: twin, POSTGRES_DB: twin }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U twin" --health-interval 5s --health-retries 10
-    env: { DATABASE_URL: "postgres://twin:twin@localhost:5432/twin", ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env: { DATABASE_URL: "postgres://twin:twin@localhost:5432/twin", REDIS_URL: "redis://localhost:6379", ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -50,3 +54,38 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -f infra/docker/api.Dockerfile -t twin-api .
       - run: docker build -f infra/docker/web.Dockerfile -t twin-web .
+
+  # Persona agents: a developer, a JEE student, a parent, a campus admin and a privacy reviewer use the
+  # real web app, the phone app's web build and the API against Postgres + Redis, under the production CSP.
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: twin, POSTGRES_PASSWORD: twin, POSTGRES_DB: twin }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U twin" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: "postgres://twin:twin@localhost:5432/twin"
+      REDIS_URL: "redis://localhost:6379"
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @twin/e2e build:stack
+      - run: pnpm --filter @twin/api migrate
+      - run: pnpm --filter @twin/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @twin/e2e agents
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: agents-report, path: e2e/playwright-report, retention-days: 7 }

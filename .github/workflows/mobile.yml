@@ -1,0 +1,33 @@
+name: Phone app build
+# Builds the phone app on Expo's servers (EAS free plan). Run it from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      profile: { description: "preview (installable test build) or production (store build)", default: preview, type: choice, options: [preview, production] }
+      platform: { description: "android, ios or all", default: android, type: choice, options: [android, ios, all] }
+      submit: { description: "Also submit to the stores (production only)", default: false, type: boolean }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults: { run: { working-directory: apps/mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: "${{ secrets.EXPO_TOKEN }}" }
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - run: pnpm --filter @twin/core build
+        working-directory: .
+      - run: npx tsc --noEmit
+      - run: eas build --non-interactive --no-wait --profile ${{ inputs.profile }} --platform ${{ inputs.platform }} ${{ inputs.submit && inputs.profile == 'production' && '--auto-submit' || '' }}
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}

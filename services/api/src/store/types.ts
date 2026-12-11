@@ -27,7 +27,16 @@ export interface SessionRecord {
   orgId?: string;
 }
 
+export interface AuditEvent {
+  userId: string;
+  action: "integration.connect" | "integration.disconnect" | "account.export" | "account.delete" | "campus.summary";
+  target?: string;
+  ip?: string;
+}
+
 export interface Store {
+  /** Append-only security log. Never contains task text or tokens. */
+  audit(e: AuditEvent): Promise<void>;
   ping(): Promise<void>;
   putState(s: OAuthState): Promise<void>;
   takeState(state: string): Promise<OAuthState | null>;

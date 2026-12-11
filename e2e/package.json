@@ -1,0 +1,16 @@
+{
+  "name": "@twin/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:stack": "pnpm --filter @twin/core build && pnpm --filter @twin/api build && NEXT_PUBLIC_API_URL=http://localhost:8080 pnpm --filter @twin/web build:static && EXPO_PUBLIC_API_URL=http://localhost:8080 pnpm --filter @twin/mobile build:web",
+    "agents": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "jose": "^6.1.0"
+  }
+}
