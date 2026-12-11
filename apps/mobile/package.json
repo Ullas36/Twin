@@ -11,7 +11,8 @@
     "test": "echo 'mobile: logic is tested in @twin/core'",
     "web": "expo start --web",
     "export:web": "expo export --platform web",
-    "demo:web": "expo export --platform web --output-dir dist-web && node scripts/single-file-demo.mjs dist-web"
+    "demo:web": "expo export --platform web --output-dir dist-web && node scripts/single-file-demo.mjs dist-web",
+    "build:web": "expo export --platform web --output-dir dist-web && node scripts/cloudflare-headers.mjs dist-web"
   },
   "dependencies": {
     "@twin/core": "workspace:*",

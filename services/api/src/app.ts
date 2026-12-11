@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
+import { Redis } from "ioredis";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import client from "prom-client";
@@ -31,6 +32,9 @@ export async function buildApp({ config, store, fetch: f = fetch, planners }: De
     genReqId: (req) => (req.headers["x-request-id"] as string) || randomUUID(),
     trustProxy: true,
     bodyLimit: 64 * 1024,
+    connectionTimeout: 15_000,
+    requestTimeout: 20_000,
+    keepAliveTimeout: 65_000,
   });
 
   const registry = new client.Registry();
@@ -43,8 +47,11 @@ export async function buildApp({ config, store, fetch: f = fetch, planners }: De
   });
 
   await app.register(helmet, { contentSecurityPolicy: false });
-  await app.register(cors, { origin: [config.WEB_URL], credentials: false });
-  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: (r) => r.principal?.userId ?? r.ip });
+  await app.register(cors, { origin: [config.WEB_URL, ...config.CORS_ORIGINS], credentials: false });
+  // Per client IP (auth runs after this hook). With REDIS_URL the counters are shared by every instance.
+  const redis = config.REDIS_URL ? new Redis(config.REDIS_URL, { connectTimeout: 2000, commandTimeout: 500, maxRetriesPerRequest: 1 }) : undefined;
+  if (redis) app.addHook("onClose", async () => { redis.disconnect(); });
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", redis, skipOnError: true, nameSpace: "twin-rl:" });
 
   const requireUser = makeAuth(config);
   const vault = new TokenVault(config.TOKEN_KEY);
@@ -116,10 +123,12 @@ export async function buildApp({ config, store, fetch: f = fetch, planners }: De
   // ---- data rights (DPDP / GDPR) ------------------------------------------
   app.get("/v1/me/export", { preHandler: requireUser }, async (req) => {
     const u = req.principal!.userId;
+    await store.audit({ userId: u, action: "account.export", ip: req.ip });
     return { userId: u, connections: await store.listConnections(u), sessions: await store.listSessions(u, 0) };
   });
   app.delete("/v1/me", { preHandler: requireUser }, async (req, reply) => {
     await store.deleteUser(req.principal!.userId);
+    await store.audit({ userId: req.principal!.userId, action: "account.delete", ip: req.ip });
     return reply.code(204).send();
   });
 
@@ -138,12 +147,15 @@ export async function buildApp({ config, store, fetch: f = fetch, planners }: De
     const p = ProviderId.parse((req.params as { provider: string }).provider);
     const q = z.object({ code: z.string().optional(), state: z.string(), error: z.string().optional() }).parse(req.query);
     if (q.error || !q.code) return reply.code(400).send({ error: q.error ?? "missing code" });
-    const { redirect } = await oauth.callback(p, q.code, q.state);
+    const { redirect, userId } = await oauth.callback(p, q.code, q.state);
+    await store.audit({ userId, action: "integration.connect", target: p, ip: req.ip });
     const u = new URL(redirect); u.searchParams.set("connected", p);
     return reply.redirect(u.toString(), 302);
   });
   app.delete("/v1/integrations/:provider", { preHandler: requireUser }, async (req, reply) => {
-    await store.deleteConnection(req.principal!.userId, ProviderId.parse((req.params as { provider: string }).provider));
+    const p = ProviderId.parse((req.params as { provider: string }).provider);
+    await store.deleteConnection(req.principal!.userId, p);
+    await store.audit({ userId: req.principal!.userId, action: "integration.disconnect", target: p, ip: req.ip });
     return reply.code(204).send();
   });
 
@@ -176,6 +188,7 @@ export async function buildApp({ config, store, fetch: f = fetch, planners }: De
   app.get("/v1/campus/summary", { preHandler: requireUser }, async (req, reply) => {
     const p = req.principal!;
     if (p.role !== "admin" || !p.orgId) return reply.code(403).send({ error: "campus admins only" });
+    await store.audit({ userId: p.userId, action: "campus.summary", target: p.orgId, ip: req.ip });
     const s = await store.orgSessions(p.orgId, Date.now() - 28 * 864e5);
     const active = new Set(s.map((x) => x.userId)).size;
     return {

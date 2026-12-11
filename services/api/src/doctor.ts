@@ -33,7 +33,8 @@ else Buffer.from(c.TOKEN_KEY, "base64").length === 32 ? ok("TOKEN_KEY is 32 byte
 console.log("Database");
 if (!c.DATABASE_URL) info("No DATABASE_URL: in-memory store (dev only)");
 else {
-  const s = new PostgresStore(c.DATABASE_URL, 1);
+  const s = new PostgresStore(c.DATABASE_URL, 1, c.DATABASE_CA_CERT);
+  info(c.DATABASE_CA_CERT ? "TLS with certificate verification" : "No DATABASE_CA_CERT: TLS only if the URL asks for it");
   try {
     await s.ping();
     const r = await s.pool.query("SELECT version FROM schema_migrations ORDER BY version");
@@ -41,6 +42,9 @@ else {
   } catch (e) { bad(`Cannot use database: ${(e as Error).message}`); }
   finally { await s.close(); }
 }
+
+console.log("Rate limits");
+c.REDIS_URL ? ok("Shared across instances via Redis") : info("No REDIS_URL: per-instance memory (fine for one instance)");
 
 console.log("Planner");
 c.ANTHROPIC_API_KEY ? ok(`Cloud planner on (${c.PLANNER_MODEL}); rules are the fallback`) : info("No ANTHROPIC_API_KEY: rules only");

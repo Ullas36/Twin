@@ -7,7 +7,13 @@ const Env = z.object({
   PORT: z.coerce.number().int().default(8080),
   PUBLIC_URL: z.string().url().default("http://localhost:8080"),
   WEB_URL: z.string().url().default("http://localhost:3000"),
+  /** Extra browser origins allowed by CORS, comma-separated (e.g. the phone app's web build). */
+  CORS_ORIGINS: z.string().default("").transform((v) => v.split(",").map((x) => x.trim()).filter(Boolean)),
   DATABASE_URL: opt,
+  /** PEM of the database's CA (Supabase: Project Settings > Database > SSL). Enables verified TLS. */
+  DATABASE_CA_CERT: opt,
+  /** Redis for rate limits shared across instances (Upstash free tier works). */
+  REDIS_URL: opt,
   TOKEN_KEY: opt,
   JWT_SECRET: opt,
   JWT_JWKS_URL: opt,

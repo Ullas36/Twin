@@ -4,7 +4,7 @@ import { MemoryStore } from "./store/memory.js";
 import { PostgresStore } from "./store/postgres.js";
 
 const config = loadConfig();
-const store = config.DATABASE_URL ? new PostgresStore(config.DATABASE_URL) : new MemoryStore();
+const store = config.DATABASE_URL ? new PostgresStore(config.DATABASE_URL, 10, config.DATABASE_CA_CERT) : new MemoryStore();
 const app = await buildApp({ config, store });
 
 // Graceful shutdown: stop taking traffic, drain in-flight requests, close the pool.

@@ -1,0 +1,33 @@
+# Render Blueprint: the Twin API on Render's free web service.
+# Render > New > Blueprint > pick this repo. Secrets marked sync:false are entered once in the dashboard.
+# Deploys are triggered by .github/workflows/deploy.yml after database migrations succeed.
+services:
+  - type: web
+    name: twin-api
+    runtime: docker
+    plan: free
+    region: singapore            # closest Render region to India; Supabase project lives in Mumbai
+    dockerfilePath: infra/docker/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /readyz
+    autoDeploy: false
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: PUBLIC_URL, sync: false }          # e.g. https://twin-api.onrender.com
+      - { key: WEB_URL, sync: false }             # e.g. https://twin.pages.dev
+      - { key: CORS_ORIGINS, sync: false }        # e.g. https://twin-phone.pages.dev (phone app web build)
+      - { key: DATABASE_URL, sync: false }        # Supabase pooler URI (session mode, port 5432)
+      - { key: DATABASE_CA_CERT, sync: false }    # Supabase CA certificate (PEM)
+      - { key: TOKEN_KEY, sync: false }           # openssl rand -base64 32
+      - { key: JWT_JWKS_URL, sync: false }        # https://<ref>.supabase.co/auth/v1/.well-known/jwks.json
+      - { key: JWT_ISSUER, sync: false }          # https://<ref>.supabase.co/auth/v1
+      - { key: REDIS_URL, sync: false }           # Upstash rediss:// URL (optional)
+      - { key: ANTHROPIC_API_KEY, sync: false }   # optional
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: MICROSOFT_CLIENT_ID, sync: false }
+      - { key: MICROSOFT_CLIENT_SECRET, sync: false }
+      - { key: ATLASSIAN_CLIENT_ID, sync: false }
+      - { key: ATLASSIAN_CLIENT_SECRET, sync: false }
+      - { key: GITHUB_CLIENT_ID, sync: false }
+      - { key: GITHUB_CLIENT_SECRET, sync: false }

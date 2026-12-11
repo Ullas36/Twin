@@ -182,3 +182,16 @@ describe("supabase claims", () => {
     expect(principalFrom({ sub: "u", role: "authenticated", user_metadata: { twin_role: "admin" } } as any).role).toBe("student");
   });
 });
+
+describe("audit log", () => {
+  it("records connect, disconnect, export and delete without content", async () => {
+    const a = await app({ "https://oauth2.googleapis.com/token": { access_token: "g", expires_in: 3600 } });
+    const u = new URL((await a.inject({ method: "POST", url: "/v1/integrations/google/start", headers: auth, payload: {} })).json().url);
+    await a.inject(`/v1/integrations/google/callback?code=c&state=${u.searchParams.get("state")}`);
+    await a.inject({ method: "DELETE", url: "/v1/integrations/google", headers: auth });
+    await a.inject({ url: "/v1/me/export", headers: auth });
+    await a.inject({ method: "DELETE", url: "/v1/me", headers: auth });
+    expect(store.audits.map((x) => x.action)).toEqual(["integration.connect", "integration.disconnect", "account.export", "account.delete"]);
+    expect(store.audits.every((x) => x.userId === "user-1")).toBe(true);
+  });
+});

@@ -1,10 +1,12 @@
-import type { Connection, OAuthState, Provider, SessionRecord, Store } from "./types.js";
+import type { AuditEvent, Connection, OAuthState, Provider, SessionRecord, Store } from "./types.js";
 
 /** In-memory store for tests and local dev. Not for production (single process, no persistence). */
 export class MemoryStore implements Store {
   states = new Map<string, OAuthState>();
   conns = new Map<string, Connection>();
   sessions: SessionRecord[] = [];
+  audits: (AuditEvent & { at: number })[] = [];
+  async audit(e: AuditEvent) { this.audits.push({ ...e, at: Date.now() }); }
   async ping() {}
   async putState(s: OAuthState) { this.states.set(s.state, s); }
   async takeState(state: string) {

@@ -1,0 +1,135 @@
+name: Deploy
+# main -> migrate the database -> deploy the API (Render) -> deploy the web app and the phone app's
+# web build (Cloudflare Pages) -> smoke test. Store builds of the phone app run from mobile.yml.
+# Each step runs only when its secrets/variables are configured (see docs/DEPLOY.md).
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+permissions: { contents: read }
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      db: ${{ steps.c.outputs.db }}
+      api: ${{ steps.c.outputs.api }}
+      web: ${{ steps.c.outputs.web }}
+    steps:
+      - id: c
+        env:
+          DB: ${{ secrets.DATABASE_URL }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          echo "db=$([ -n "$DB" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "api=$([ -n "$HOOK" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "web=$([ -n "$CF" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
+  migrate:
+    needs: plan
+    if: needs.plan.outputs.db == 'yes'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter @twin/api...
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - run: pnpm --filter @twin/core build && pnpm --filter @twin/api build
+      - run: pnpm --filter @twin/api migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+
+  api:
+    needs: [plan, migrate]
+    if: always() && needs.plan.outputs.api == 'yes' && needs.migrate.result != 'failure'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Trigger Render deploy
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" > /dev/null
+      - name: Wait for the new API to be ready
+        env: { API_URL: "${{ vars.API_URL }}" }
+        run: |
+          sleep 60
+          for i in $(seq 1 40); do
+            if curl -fsS "$API_URL/readyz" > /dev/null; then echo "API ready"; exit 0; fi
+            sleep 15
+          done
+          echo "API did not become ready in 10 minutes"; exit 1
+
+  web:
+    needs: plan
+    if: needs.plan.outputs.web == 'yes'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter @twin/web...
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - run: pnpm --filter @twin/core build && pnpm --filter @twin/web build:static
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/web/out --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'twin' }} --branch=main
+
+  mobile-web:
+    # The phone app also runs in a browser, so people can use it before the store listings are live.
+    needs: plan
+    if: needs.plan.outputs.web == 'yes' && vars.MOBILE_WEB_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter @twin/mobile...
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - run: pnpm --filter @twin/core build && pnpm --filter @twin/mobile build:web
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy apps/mobile/dist-web --project-name=${{ vars.CLOUDFLARE_MOBILE_PROJECT || 'twin-phone' }} --branch=main
+
+  smoke:
+    needs: [api, web, mobile-web]
+    if: always() && (needs.api.result == 'success' || needs.web.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: API answers and refuses anonymous calls
+        if: needs.api.result == 'success'
+        env: { API_URL: "${{ vars.API_URL }}" }
+        run: |
+          curl -fsS "$API_URL/healthz"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/v1/plan" -H 'content-type: application/json' -d '{"task":"x"}')
+          [ "$code" = "401" ] || { echo "expected 401, got $code"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/v1/dev/session" -H 'content-type: application/json' -d '{"name":"x"}')
+          [ "$code" = "404" ] || { echo "dev sign-in must not exist in production, got $code"; exit 1; }
+      - name: Web serves with security headers
+        if: needs.web.result == 'success'
+        env: { WEB_URL: "${{ vars.WEB_URL }}" }
+        run: |
+          curl -fsS "$WEB_URL/" | grep -q "Start the thing"
+          curl -fsSI "$WEB_URL/" | grep -qi "content-security-policy"
+          curl -fsSI "$WEB_URL/" | grep -qi "strict-transport-security"

@@ -2,3 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
   - "services/*"
+  - "e2e"
+
+# node-pre-gyp/node-gyp (via the desktop app's get-windows) pin tar 6, which has
+# path-traversal advisories. tar 8 keeps the same extract API and a CommonJS build.
+overrides:
+  "tar@<8.0.2": "^8.0.2"

@@ -37,3 +37,22 @@ describe.skipIf(!url)("PostgresStore", () => {
     expect(await s.getConnection(u, "google")).toBeNull();
   });
 });
+
+describe.skipIf(!url)("PostgresStore security", () => {
+  it("writes audit rows and keeps them after account deletion", async () => {
+    const s = new PostgresStore(url!);
+    const u = "audit-" + randomUUID();
+    await s.audit({ userId: u, action: "account.delete", ip: "203.0.113.7" });
+    await s.deleteUser(u);
+    const r = await s.pool.query("SELECT action, host(ip) AS ip FROM audit_log WHERE user_id=$1", [u]);
+    expect(r.rows).toEqual([{ action: "account.delete", ip: "203.0.113.7" }]);
+    await s.pool.query("DELETE FROM audit_log WHERE user_id=$1", [u]);
+    await s.close();
+  });
+  it("row-level security is on for every table", async () => {
+    const s = new PostgresStore(url!);
+    const r = await s.pool.query("SELECT relname FROM pg_class WHERE relname = ANY($1) AND relrowsecurity", [["oauth_states", "connections", "sessions", "audit_log"]]);
+    expect(r.rows.map((x) => x.relname).sort()).toEqual(["audit_log", "connections", "oauth_states", "sessions"]);
+    await s.close();
+  });
+});

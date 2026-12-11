@@ -17,7 +17,8 @@ everywhere, including fully offline in Private mode.
 | `apps/mobile` | Phone app | Expo / React Native, Expo Router |
 | `apps/desktop` | Desktop app with on-device drift detection and local AI | Electron, Ollama |
 | `apps/prototype` | The original single-file clickable prototype | HTML |
-| `infra` | Dockerfiles, Kubernetes manifests | Docker, K8s |
+| `e2e` | Persona agents that use the whole system end to end | Playwright |
+| `infra` | Dockerfiles, Kubernetes manifests, Render Blueprint (`render.yaml`) | Docker, K8s |
 | `docs` | Architecture, scaling, SLOs, runbook, security, privacy, ADRs | Markdown |
 
 ## Quick start
@@ -41,11 +42,22 @@ pnpm --filter @twin/mobile start
 docker compose up --build
 ```
 
+## Persona agents
+
+Five automated people use the real system on every PR: a developer, a JEE student, a working
+parent, a campus admin and a privacy reviewer. See [e2e/README.md](e2e/README.md).
+
+```bash
+pnpm --filter @twin/e2e build:stack && pnpm --filter @twin/e2e agents
+```
+
 ## Going live
 
-Sign-in and account connections need apps registered with Supabase, Google, Microsoft,
-Atlassian and GitHub. Follow [docs/SETUP.md](docs/SETUP.md); `pnpm --filter @twin/api doctor`
-checks the config and prints the redirect URIs to register.
+Twin runs in production on free tiers: Supabase (database + sign-in), Render (API),
+Cloudflare Pages (web app and the phone app's web build), Upstash (Redis) and Expo EAS
+(store builds). [docs/DEPLOY.md](docs/DEPLOY.md) is the step-by-step go-live guide;
+[docs/SETUP.md](docs/SETUP.md) covers the OAuth apps, and `pnpm --filter @twin/api doctor`
+checks the config.
 
 ## Principles
 
