@@ -1,26 +1,26 @@
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Switch, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { router, useFocusEffect } from "expo-router";
-import { currentTokens, signOut } from "../lib/auth";
 import { api } from "../lib/api";
+import { currentTokens, signOut } from "../lib/auth";
 import { useSession } from "../lib/session";
 import type { CheckIn } from "../lib/settings";
-import { C, S } from "../lib/theme";
-import { Button, Chip } from "../lib/ui";
+import { F, useTheme } from "../lib/theme";
+import { Button, Chip, Desk, H2, Label, Note, Row, Screen } from "../lib/ui";
 
 type Integration = { id: string; label: string; connected: boolean };
 
 export default function Settings() {
+  const t = useTheme();
   const { settings, setSettings } = useSession();
   const [list, setList] = useState<Integration[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [who, setWho] = useState<string | null>(null);
   const refresh = useCallback(() => {
-    currentTokens().then((t) => setWho(t ? t.email ?? t.userId : null));
+    currentTokens().then((x) => setWho(x ? x.email ?? x.userId : null));
     api.integrations().then((l) => { setList(l); setErr(null); }).catch(() => setErr("Sign in to connect calendar, Jira or GitHub."));
   }, []);
-  // Re-check when coming back from the sign-in screen.
   useFocusEffect(refresh);
 
   async function connect(i: Integration) {
@@ -30,47 +30,46 @@ export default function Settings() {
     refresh();
   }
 
+  const Section = ({ children }: { children: React.ReactNode }) => <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: t.line, paddingTop: 14 }}>{children}</View>;
+
   return (
-    <ScrollView contentContainerStyle={st.wrap}>
-      <View style={st.rowBetween}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.h2}>Private mode</Text>
-          <Text style={st.muted}>Plan on this phone. Task text never leaves it. Calendar and tickets stay off.</Text>
-        </View>
-        <Switch value={settings.privateMode} onValueChange={(v) => setSettings({ privateMode: v })} accessibilityLabel="Private mode" />
-      </View>
+    <Screen desk={<Desk pose="idle" who={settings.style} say="Set me up the way you like. I'll remember." />}>
+      <Row style={{ justifyContent: "space-between" }}><H2>Settings</H2><Button label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} /></Row>
 
-      <Text style={st.h2}>Check-ins when you leave the app</Text>
-      <View style={st.row}>
-        {(["off", "quiet", "notify"] as CheckIn[]).map((c) => (
-          <Chip key={c} label={{ off: "Off", quiet: "Quiet", notify: "Notify" }[c]} on={settings.checkIn === c} onPress={() => setSettings({ checkIn: c })} />
-        ))}
-      </View>
+      <Section>
+        <Label>Privacy</Label>
+        <Row style={{ flexWrap: "nowrap", gap: 12 }}>
+          <Text style={{ flex: 1, fontFamily: F.text, fontSize: 15, color: t.ink }}>Private mode: plan steps on this phone only, nothing is sent to any AI</Text>
+          <Switch value={settings.privateMode} onValueChange={(v) => setSettings({ privateMode: v })} accessibilityLabel="Private mode"
+            trackColor={{ true: t.blue, false: t.line }} thumbColor="#fff" />
+        </Row>
+      </Section>
 
-      <Text style={st.h2}>Account</Text>
-      {who
-        ? <View style={st.rowBetween}><Text style={st.item}>Signed in as {who}</Text><Button kind="ghost" label="Sign out" onPress={async () => { await signOut(); refresh(); }} /></View>
-        : <Button label="Sign in" onPress={() => router.push("/signin")} />}
+      <Section>
+        <Label>Check-ins when you leave the app</Label>
+        <Row>{(["off", "quiet", "notify"] as CheckIn[]).map((c) => (
+          <Chip key={c} label={{ off: "Off", quiet: "Quiet pulse", notify: "Notify" }[c]} on={settings.checkIn === c} onPress={() => setSettings({ checkIn: c })} />))}</Row>
+        <Note>Quiet pulse is the default. Phones don't let apps see other apps, so Twin only notices when you leave it.</Note>
+      </Section>
 
-      <Text style={st.h2}>Connections</Text>
-      {settings.privateMode ? <Text style={st.muted}>Turn off Private mode to connect accounts.</Text>
-        : err ? <Text style={st.muted}>{err}</Text>
-        : (list ?? []).map((i) => (
-          <View key={i.id} style={st.rowBetween}>
-            <Text style={st.item}>{i.label}</Text>
-            <Button kind={i.connected ? "ghost" : "primary"} label={i.connected ? "Disconnect" : "Connect"} onPress={() => connect(i)} />
-          </View>
-        ))}
-      <Text style={st.muted}>Read-only access. Twin reads event times and ticket titles; it never writes to your calendar or tickets.</Text>
-    </ScrollView>
+      <Section>
+        <Label>Account</Label>
+        {who
+          ? <Row style={{ justifyContent: "space-between" }}><Note>Signed in as {who}</Note><Button label="Sign out" onPress={async () => { await signOut(); refresh(); }} /></Row>
+          : <Row><Button kind="go" label="Sign in" onPress={() => router.push("/signin")} /></Row>}
+      </Section>
+
+      <Section>
+        <Label>Connections</Label>
+        {settings.privateMode ? <Note>Turn off Private mode to connect your calendar, Jira or GitHub.</Note>
+          : err ? <Note>{err}</Note>
+          : (list ?? []).map((i) => (
+            <Row key={i.id} style={{ justifyContent: "space-between" }}>
+              <Text style={{ fontFamily: F.textMed, fontSize: 16, color: t.ink }}>{i.label}</Text>
+              <Button kind={i.connected ? "default" : "go"} label={i.connected ? "Disconnect" : "Connect"} onPress={() => connect(i)} />
+            </Row>))}
+        <Note>Read-only. Twin reads event times and ticket titles so it can warn you before meetings. It never writes anything.</Note>
+      </Section>
+    </Screen>
   );
 }
-
-const st = StyleSheet.create({
-  wrap: { padding: S.pad, gap: 14 },
-  h2: { fontSize: 18, fontWeight: "600", color: C.ink },
-  row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  item: { fontSize: 16, color: C.ink },
-  muted: { color: C.muted },
-});

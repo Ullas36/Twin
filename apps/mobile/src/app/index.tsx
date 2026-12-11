@@ -1,102 +1,134 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Link, router } from "expo-router";
-import { JEE_SYLLABUS, MOCK_TEST_MIN, daysUntil, parseTicket, rulePlan, ticketSteps, type JeeSubject } from "@twin/core";
+import { KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
+import { router } from "expo-router";
+import {
+  EXAMPLES, GREETING, JEE_SYLLABUS, MOCK_TEST_MIN, STYLES, STYLE_NAMES, daysUntil, parseTicket, rulePlan, ticketSteps, type JeeSubject,
+} from "@twin/core";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
-import { C, S } from "../lib/theme";
-import { Button, Chip } from "../lib/ui";
+import { F, useTheme } from "../lib/theme";
+import { Button, Chip, Desk, Field, H2, Label, Note, Row, Screen, StepCard } from "../lib/ui";
 
 type Mode = "task" | "ticket" | "jee";
-const LENGTHS = [10, 15, 25, 50];
+const LENGTHS = [10, 15, 25, 50, 90];
+const SOURCES = ["PYQs", "DPP", "NCERT", "Lecture", "Mock test"];
 
 export default function Start() {
+  const t = useTheme();
   const { s, send, settings, setSettings } = useSession();
   const [mode, setMode] = useState<Mode>("task");
   const [text, setText] = useState("");
   const [subject, setSubject] = useState<JeeSubject>("Physics");
   const [chapter, setChapter] = useState<string>(JEE_SYLLABUS.Physics[0]);
-  const [mock, setMock] = useState(false);
+  const [source, setSource] = useState("PYQs");
   const [busy, setBusy] = useState(false);
+  const [showLater, setShowLater] = useState(false);
+  const mock = mode === "jee" && source === "Mock test";
+  const style = STYLES[settings.style] ?? STYLES["Calm Librarian"]!;
+  const days = daysUntil(settings.jeeDate, Date.now());
 
   async function plan() {
     setBusy(true);
     try {
       if (mode === "jee") {
-        const task = mock ? "JEE full mock test" : `JEE ${subject}: ${chapter}`;
-        const steps = mock ? ["Clear the desk: paper, pen, water", "Start the paper", "Attempt every question you are sure of first"] : rulePlan(task).steps;
+        const task = mock ? "JEE full mock test" : `JEE ${subject}: ${chapter} (${source})`;
+        const steps = mock ? ["Clear the desk: paper, pen, water", "Start the paper", "Attempt every question you're sure of first"] : rulePlan(task).steps;
         send({ type: "PLAN", task, steps, lengthMin: mock ? MOCK_TEST_MIN : settings.lengthMin, mock });
       } else if (mode === "ticket") {
-        const t = parseTicket(text);
-        let steps = ticketSteps(t);
-        if (!settings.privateMode && t.ref) steps = await api.ticket(t.ref).then((r) => r.steps).catch(() => steps);
-        send({ type: "PLAN", task: t.key ? `${t.key} ${t.title}` : t.title, steps, lengthMin: settings.lengthMin });
+        const tk = parseTicket(text);
+        let steps = ticketSteps(tk);
+        if (!settings.privateMode && tk.ref) steps = await api.ticket(tk.ref).then((r) => r.steps).catch(() => steps);
+        send({ type: "PLAN", task: tk.key ? `${tk.key} ${tk.title}` : tk.title, steps, lengthMin: settings.lengthMin });
       } else {
         // Private mode never sends task text off the phone.
         const p = settings.privateMode ? rulePlan(text) : await api.plan(text).catch(() => rulePlan(text));
         send({ type: "PLAN", task: text.trim(), steps: p.steps, lengthMin: settings.lengthMin });
       }
+      setShowLater(false);
     } finally { setBusy(false); }
   }
 
+  const planned = s.phase === "planned";
+  const say = planned
+    ? (s.mock ? "Mock test mode. I'll stay completely silent for 3 hours. You've got this." : style.hi || "Here's your first step.")
+    : GREETING;
   const ready = mode === "jee" || text.trim().length > 0;
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
-        {s.phase !== "planned" ? (
+      <Screen desk={<Desk pose={planned ? "happy" : "idle"} label={planned ? "Ready when you are" : undefined} who={settings.style} say={settings.style === "Silent" && planned ? "" : say} right={mode === "jee" ? `${days} days to JEE Main` : undefined} />}>
+        {!planned ? (
           <>
-            <Text style={st.h1} accessibilityRole="header">What are you avoiding?</Text>
-            <View style={st.row}>
+            <H2>What are you avoiding?</H2>
+            <Row>
               {(["task", "ticket", "jee"] as Mode[]).map((m) => (
-                <Chip key={m} label={{ task: "A task", ticket: "Ticket", jee: "JEE prep" }[m]} on={mode === m} onPress={() => setMode(m)} />
+                <Chip key={m} label={{ task: "A task", ticket: "Jira or GitHub ticket", jee: "JEE prep" }[m]} on={mode === m} onPress={() => setMode(m)} />
               ))}
+            </Row>
+
+            {mode === "task" && (
+              <View style={{ gap: 8 }}>
+                <Label>The task</Label>
+                <Field value={text} onChangeText={setText} placeholder="e.g. Chapter 3 lit review" accessibilityLabel="The task" maxLength={140} returnKeyType="go" onSubmitEditing={() => ready && plan()} />
+                <Row>{EXAMPLES.map((e) => <Chip key={e} label={e} on={false} onPress={() => setText(e)} />)}</Row>
+              </View>
+            )}
+            {mode === "ticket" && (
+              <View style={{ gap: 8 }}>
+                <Label>Paste the ticket link, or its title and description</Label>
+                <Field multiline value={text} onChangeText={setText} accessibilityLabel="Ticket"
+                  placeholder={"PAY-482 Checkout fails when coupon is expired\nSteps: apply expired coupon, click pay, 500 error"} />
+                <Note>{settings.privateMode ? "Read on this phone only." : "If Jira or GitHub is connected, Twin opens the ticket with your own login."}</Note>
+              </View>
+            )}
+            {mode === "jee" && (
+              <View style={{ gap: 10 }}>
+                <View style={{ alignSelf: "flex-start", backgroundColor: t.soft, borderRadius: 99, paddingVertical: 4, paddingHorizontal: 12 }}>
+                  <Text style={{ fontFamily: F.text, fontSize: 14, color: t.ink }}>{days} days to JEE Main</Text>
+                </View>
+                <Label>Subject</Label>
+                <Row>{(Object.keys(JEE_SYLLABUS) as JeeSubject[]).map((x) => (
+                  <Chip key={x} label={x} on={subject === x} onPress={() => { setSubject(x); setChapter(JEE_SYLLABUS[x][0]); }} />))}</Row>
+                <Label>Chapter</Label>
+                <Row>{JEE_SYLLABUS[subject].map((c) => <Chip key={c} label={c} on={chapter === c} onPress={() => setChapter(c)} />)}</Row>
+                <Label>Source</Label>
+                <Row>{SOURCES.map((x) => <Chip key={x} label={x} on={source === x} onPress={() => setSource(x)} />)}</Row>
+              </View>
+            )}
+
+            <View style={{ gap: 8 }}>
+              <Label>Your Twin's style</Label>
+              <Row>{STYLE_NAMES.map((n) => <Chip key={n} label={n} on={settings.style === n} onPress={() => setSettings({ style: n })} />)}</Row>
             </View>
-            {mode !== "jee" ? (
-              <TextInput style={st.input} value={text} onChangeText={setText} multiline accessibilityLabel="Task"
-                placeholder={mode === "ticket" ? "Paste a Jira key or GitHub issue link" : "e.g. start my lab report"} placeholderTextColor={C.muted} />
-            ) : (
-              <View style={st.card}>
-                <Text style={st.muted}>{daysUntil(settings.jeeDate, Date.now())} days to JEE Main</Text>
-                <View style={st.row}>
-                  {(Object.keys(JEE_SYLLABUS) as JeeSubject[]).map((x) => (
-                    <Chip key={x} label={x} on={subject === x} onPress={() => { setSubject(x); setChapter(JEE_SYLLABUS[x][0]); }} />
-                  ))}
-                </View>
-                <View style={st.row}>
-                  {JEE_SYLLABUS[subject].slice(0, 8).map((c) => <Chip key={c} label={c} on={chapter === c} onPress={() => setChapter(c)} />)}
-                </View>
-                <Chip label="Full mock test (3 h, silent)" on={mock} onPress={() => setMock(!mock)} />
+            {!mock && (
+              <View style={{ gap: 8 }}>
+                <Label>How much time do you have?</Label>
+                <Row>{LENGTHS.map((l) => <Chip key={l} label={`${l} min`} on={settings.lengthMin === l} onPress={() => setSettings({ lengthMin: l })} />)}</Row>
               </View>
             )}
-            {!(mode === "jee" && mock) && (
-              <View style={st.row}>
-                {LENGTHS.map((l) => <Chip key={l} label={`${l} min`} on={settings.lengthMin === l} onPress={() => setSettings({ lengthMin: l })} />)}
-              </View>
-            )}
-            <Button label={busy ? "Planning…" : "Give me the first step"} disabled={!ready || busy} onPress={plan} />
-            <Text style={st.muted}>{settings.privateMode ? "Private mode: planned on this phone." : "Planned with AI. Turn on Private mode in Settings to keep it on the phone."}</Text>
-            <Link href="/settings" style={st.link}>Settings and connections</Link>
+            <Row>
+              <Button kind="go" label={busy ? "Planning…" : "Give me the first step"} disabled={!ready || busy} onPress={plan} />
+              <Button label="Settings" onPress={() => router.push("/settings")} />
+            </Row>
+            <Note>{settings.privateMode ? "Private mode: steps are planned on this phone. Nothing is sent anywhere." : "Steps are planned with AI. Turn on Private mode in Settings to keep everything on the phone."}</Note>
           </>
         ) : (
           <>
-            <Text style={st.muted}>Your first step</Text>
-            <Text style={st.h1} accessibilityRole="header">{s.steps[0]}</Text>
-            <Text style={st.muted}>{s.task}</Text>
-            <Button label="Start" onPress={() => { send({ type: "START", at: Date.now() }); router.replace("/session"); }} />
-            <Button kind="ghost" label="Back" onPress={() => send({ type: "RESET" })} />
+            <H2>Your first step</H2>
+            <StepCard label={s.task} text={s.steps[0] ?? ""} />
+            <Row>
+              <Button kind="go" label="Start together" onPress={() => { send({ type: "START", at: Date.now() }); router.replace("/session"); }} />
+              <Button label="Change task" onPress={() => send({ type: "RESET" })} />
+            </Row>
+            {s.steps.length > 1 && (
+              <Pressable onPress={() => setShowLater(!showLater)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
+                <Note>{showLater ? "Hide next steps" : "Next steps (hidden so they don't overwhelm)"}</Note>
+              </Pressable>
+            )}
+            {showLater && s.steps.slice(1).map((x, i) => <Note key={x} style={{ color: t.mute }}>{i + 2}. {x}</Note>)}
           </>
         )}
-      </ScrollView>
+      </Screen>
     </KeyboardAvoidingView>
   );
 }
-
-const st = StyleSheet.create({
-  wrap: { padding: S.pad, gap: 14 },
-  h1: { fontSize: 26, fontWeight: "700", color: C.ink },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  input: { minHeight: 90, backgroundColor: C.card, borderRadius: S.radius, borderWidth: 1, borderColor: C.line, padding: 14, fontSize: 17, color: C.ink, textAlignVertical: "top" },
-  card: { backgroundColor: C.card, borderRadius: S.radius, padding: 14, gap: 10, borderWidth: 1, borderColor: C.line },
-  muted: { color: C.muted, fontSize: 14 },
-  link: { color: C.accent, fontSize: 15, paddingVertical: 8 },
-});
