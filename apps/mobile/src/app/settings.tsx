@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import { router, useFocusEffect } from "expo-router";
+import { currentTokens, signOut } from "../lib/auth";
 import { api } from "../lib/api";
 import { useSession } from "../lib/session";
 import type { CheckIn } from "../lib/settings";
@@ -13,8 +15,13 @@ export default function Settings() {
   const { settings, setSettings } = useSession();
   const [list, setList] = useState<Integration[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const refresh = useCallback(() => api.integrations().then(setList).catch(() => setErr("Sign in to connect calendar, Jira or GitHub.")), []);
-  useEffect(() => { refresh(); }, [refresh]);
+  const [who, setWho] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    currentTokens().then((t) => setWho(t ? t.email ?? t.userId : null));
+    api.integrations().then((l) => { setList(l); setErr(null); }).catch(() => setErr("Sign in to connect calendar, Jira or GitHub."));
+  }, []);
+  // Re-check when coming back from the sign-in screen.
+  useFocusEffect(refresh);
 
   async function connect(i: Integration) {
     if (i.connected) { await api.disconnect(i.id); return refresh(); }
@@ -39,6 +46,11 @@ export default function Settings() {
           <Chip key={c} label={{ off: "Off", quiet: "Quiet", notify: "Notify" }[c]} on={settings.checkIn === c} onPress={() => setSettings({ checkIn: c })} />
         ))}
       </View>
+
+      <Text style={st.h2}>Account</Text>
+      {who
+        ? <View style={st.rowBetween}><Text style={st.item}>Signed in as {who}</Text><Button kind="ghost" label="Sign out" onPress={async () => { await signOut(); refresh(); }} /></View>
+        : <Button label="Sign in" onPress={() => router.push("/signin")} />}
 
       <Text style={st.h2}>Connections</Text>
       {settings.privateMode ? <Text style={st.muted}>Turn off Private mode to connect accounts.</Text>

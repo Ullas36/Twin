@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useReducer, useState } from "react";
 import { currentStep, initialSession, reduce, rulePlan, secondsLeft, shouldWarn, type CalendarEvent } from "@twin/core";
-import { api, getToken } from "../../lib/api";
+import { api } from "../../lib/api";
+import { currentTokens } from "../../lib/auth";
 
 const LENGTHS = [10, 15, 25, 50];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -15,7 +16,7 @@ export default function FocusApp() {
   const [stop, setStop] = useState<CalendarEvent | null>(null);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (s.phase === "working" && !priv && getToken()) api.nextEvent().then((r) => setStop(r.next)).catch(() => {}); }, [s.phase, priv]);
+  useEffect(() => { if (s.phase === "working" && !priv) api.nextEvent().then((r) => setStop(r.next)).catch(() => {}); }, [s.phase, priv]);
   useEffect(() => {
     // Drift on the web = the tab was hidden. Just note it; the desktop app does real window detection.
     const h = () => { if (document.hidden && s.phase === "working") document.title = "Twin is holding your place"; else document.title = "Twin"; };
@@ -24,7 +25,7 @@ export default function FocusApp() {
   }, [s.phase]);
 
   async function plan() {
-    const p = priv || !getToken() ? rulePlan(task) : await api.plan(task).catch(() => rulePlan(task));
+    const p = priv || !(await currentTokens()) ? rulePlan(task) : await api.plan(task).catch(() => rulePlan(task));
     send({ type: "PLAN", task, steps: p.steps, lengthMin: len });
   }
 
@@ -38,7 +39,7 @@ export default function FocusApp() {
       </div>
       <label className="row muted"><input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> Private mode (plan on this device)</label>
       <button disabled={!task.trim()} onClick={plan}>Give me the first step</button>
-      <a className="muted" href="/settings/integrations">Connect calendar, Jira or GitHub</a>
+      <p className="muted"><a href="/signin">Sign in</a> to sync, then <a href="/settings/integrations">connect calendar, Jira or GitHub</a>.</p>
     </main>
   );
 

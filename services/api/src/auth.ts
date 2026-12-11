@@ -25,14 +25,25 @@ export function makeAuth(c: Config) {
     try {
       const p = await verify(h.slice(7));
       if (!p.sub) throw new Error("no sub");
-      req.principal = { userId: p.sub, orgId: typeof p.org === "string" ? p.org : undefined, role: p.role === "admin" ? "admin" : "student" };
+      req.principal = principalFrom(p);
     } catch {
       return reply.code(401).send({ error: "invalid token" });
     }
   };
 }
 
-/** Dev helper used by tests and local seed scripts. */
+/**
+ * Maps token claims to a principal. Supabase puts the claims we control in app_metadata
+ * (set server-side only), and its own `role` claim is "authenticated", so it never grants admin.
+ */
+export function principalFrom(p: JWTPayload): Principal {
+  const meta = (p.app_metadata ?? {}) as { org?: unknown; twin_role?: unknown };
+  const org = typeof meta.org === "string" ? meta.org : typeof p.org === "string" ? p.org : undefined;
+  const role = meta.twin_role === "admin" || p.role === "admin" ? "admin" : "student";
+  return { userId: p.sub!, orgId: org, role };
+}
+
+/** Dev helper used by tests, local seed scripts and the dev sign-in route. */
 export async function devToken(secret: string, sub: string, extra: Record<string, unknown> = {}) {
   return new SignJWT(extra).setProtectedHeader({ alg: "HS256" }).setSubject(sub).setIssuedAt().setExpirationTime("1h")
     .sign(new TextEncoder().encode(secret));

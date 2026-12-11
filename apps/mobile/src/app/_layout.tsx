@@ -12,6 +12,7 @@ export default function Layout() {
         <Stack.Screen name="session" options={{ title: "Working", headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="recap" options={{ title: "Recap", headerBackVisible: false }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="signin" options={{ title: "Sign in", presentation: "modal" }} />
       </Stack>
     </SessionProvider>
   );

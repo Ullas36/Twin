@@ -14,3 +14,4 @@ textarea { width:100%; min-height:96px; font:inherit; padding:12px; border-radiu
 .clock { font-size:64px; font-weight:300; text-align:center; font-variant-numeric: tabular-nums; }
 .warn { color: var(--warn); font-weight:600; }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+input { font:inherit; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); flex:1; min-width:200px; }

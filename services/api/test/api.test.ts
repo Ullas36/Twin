@@ -156,3 +156,29 @@ describe("campus", () => {
     expect(JSON.stringify(r)).not.toMatch(/solo|u\d/);
   });
 });
+
+describe("dev sign-in", () => {
+  it("issues a working token in development", async () => {
+    const a = await app();
+    const r = (await a.inject({ method: "POST", url: "/v1/dev/session", payload: { name: "Ullas" } })).json();
+    expect(r.userId).toMatch(/^dev-[0-9a-f]{12}$/);
+    expect((await a.inject({ url: "/v1/progress", headers: { authorization: `Bearer ${r.token}` } })).statusCode).toBe(200);
+  });
+  it("does not exist in production or with a real identity provider", async () => {
+    for (const extra of [{ NODE_ENV: "production", DATABASE_URL: "postgres://x", TOKEN_KEY: Buffer.alloc(32).toString("base64"), JWT_SECRET: "a-real-secret" },
+      { JWT_JWKS_URL: "https://idp.example/jwks.json" }]) {
+      const cfg = loadConfig({ NODE_ENV: "test", JWT_SECRET: "test-secret", ...extra });
+      const a = await buildApp({ config: cfg, store });
+      expect((await a.inject({ method: "POST", url: "/v1/dev/session", payload: { name: "x" } })).statusCode).toBe(404);
+    }
+  });
+});
+
+describe("supabase claims", () => {
+  it("reads org and admin role from app_metadata only", async () => {
+    const { principalFrom } = await import("../src/auth.js");
+    expect(principalFrom({ sub: "u", role: "authenticated", app_metadata: { org: "uni", twin_role: "admin" } }))
+      .toEqual({ userId: "u", orgId: "uni", role: "admin" });
+    expect(principalFrom({ sub: "u", role: "authenticated", user_metadata: { twin_role: "admin" } } as any).role).toBe("student");
+  });
+});
