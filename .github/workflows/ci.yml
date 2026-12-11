@@ -1,0 +1,50 @@
+name: CI
+on:
+  pull_request:
+  push: { branches: [main] }
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1", NEXT_TELEMETRY_DISABLED: "1", TURBO_TELEMETRY_DISABLED: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @twin/core build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @twin/web build
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: twin, POSTGRES_PASSWORD: twin, POSTGRES_DB: twin }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U twin" --health-interval 5s --health-retries 10
+    env: { DATABASE_URL: "postgres://twin:twin@localhost:5432/twin", ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @twin/core build && pnpm --filter @twin/api build
+      - run: pnpm --filter @twin/api migrate
+      - run: pnpm --filter @twin/api test
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infra/docker/api.Dockerfile -t twin-api .
+      - run: docker build -f infra/docker/web.Dockerfile -t twin-web .

@@ -1,39 +1,54 @@
 # Twin
 
-An AI body double for focused work. Tell Twin what you're avoiding, get one
-tiny first step, and a small companion works beside you, checks in quietly,
-nudges when you drift, and writes a recap so tomorrow starts easy.
+An AI body double for focused work. Tell Twin what you're avoiding, get one tiny first
+step, and a quiet companion works beside you: it checks in, holds your place when life
+interrupts, warns you before your next meeting, and leaves a note so tomorrow starts easy.
 
-## What's here
+Web, iOS/Android and desktop share one core, so the same planner and session logic runs
+everywhere, including fully offline in Private mode.
 
-| Folder | What it is |
-|---|---|
-| `web/` | Clickable prototype (single HTML file). Open `web/index.html` in a browser. |
-| `desktop/` | Electron desktop starter: local AI planning via Ollama (falls back to built-in rules) and on-device drift detection. See `desktop/README.md`. |
+## Repository map
 
-Run the desktop tests (no Electron needed):
+| Path | What | Stack |
+|---|---|---|
+| `packages/core` | Planner, session state machine, ticket/calendar parsing, privacy aggregation | TypeScript, no runtime deps |
+| `services/api` | Auth, planning, session sync, OAuth integrations, campus reporting | Fastify, Postgres, zod |
+| `apps/web` | Marketing site and web app | Next.js (App Router) |
+| `apps/mobile` | Phone app | Expo / React Native, Expo Router |
+| `apps/desktop` | Desktop app with on-device drift detection and local AI | Electron, Ollama |
+| `apps/prototype` | The original single-file clickable prototype | HTML |
+| `infra` | Dockerfiles, Kubernetes manifests | Docker, K8s |
+| `docs` | Architecture, scaling, SLOs, runbook, security, privacy, ADRs | Markdown |
 
+## Quick start
+
+```bash
+corepack enable && pnpm install
+pnpm --filter @twin/core build
+pnpm test                         # all unit tests
+
+# API (in-memory store, no Postgres needed)
+cp services/api/.env.example services/api/.env
+pnpm --filter @twin/api dev       # http://localhost:8080/healthz
+
+# Web
+pnpm --filter @twin/web dev       # http://localhost:3000
+
+# Phone (Expo Go or a dev build)
+pnpm --filter @twin/mobile start
+
+# Everything with Postgres
+docker compose up --build
 ```
-cd desktop && npm install && npm test
-```
 
-## Features in the prototype (v3)
+## Principles
 
-- Start from a task, a pasted Jira/GitHub ticket, or a JEE chapter
-- Quiet check-ins (off, pulse, text, voice), hold-on pause, keep-going prompt
-- Project memory and a progress summary you choose to share
-- Private mode: planning stays on the device
-- Hard stops and `.ics` calendar import with warnings
-- JEE mode with a silent 3-hour mock test and score log; Hinglish companion
-- Comfort settings (larger text, easy-read font, low stimulation), phone layout
-- Campus admin preview (sample data, groups under 10 hidden)
+1. **The user always gets a first step.** Every AI path falls back to the on-device rule planner.
+2. **Private by default.** Window titles and camera never leave the device; Private mode keeps task text local too.
+3. **Group-only for institutions.** Campus reports hide any group under 10 people. There is no per-student view.
+4. **Read-only integrations.** Calendar, Jira and GitHub are read with the narrowest scopes; tokens are encrypted at rest.
 
-## Privacy rules
+## Working on Twin
 
-Window titles never leave the device. Camera is optional and processed on
-device. Universities only ever see group totals, never a person.
-
-## Contributing
-
-`main` holds the current build. New features go on their own branch
-(`feat/<name>`) and merge through a pull request.
+`main` is always deployable. Each feature goes on a `feat/<name>` branch and merges via a
+pull request with green CI. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/](docs/).
