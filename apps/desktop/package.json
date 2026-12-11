@@ -1,5 +1,5 @@
 {
-  "name": "twin-desktop",
+  "name": "@twin/desktop",
   "version": "0.1.0",
   "description": "Twin: an AI body double for focused work. Desktop starter with local AI.",
   "main": "src/main.js",
@@ -7,6 +7,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/planner.test.js && node test/watcher.test.js",
+    "typecheck": "node --check src/main.js && node --check src/planner.js && node --check src/watcher.js",
     "dist": "electron-builder"
   },
   "dependencies": {

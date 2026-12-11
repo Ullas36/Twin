@@ -1,0 +1,53 @@
+# Twin API on Kubernetes (GKE Autopilot / EKS). Stateless: scale horizontally behind the HPA.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: twin-api, labels: { app: twin-api } }
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector: { matchLabels: { app: twin-api } }
+  template:
+    metadata:
+      labels: { app: twin-api }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8080", prometheus.io/path: /metrics }
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: twin-api } } }
+      containers:
+        - name: api
+          image: ghcr.io/ullas36/twin-api:latest # pinned to a digest by CI on deploy
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ secretRef: { name: twin-api-env } }]
+          env: [{ name: NODE_ENV, value: production }]
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          readinessProbe: { httpGet: { path: /readyz, port: 8080 }, periodSeconds: 5, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 10, failureThreshold: 3 }
+          lifecycle: { preStop: { exec: { command: ["sleep", "5"] } } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: twin-api }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: twin-api }
+  minReplicas: 3
+  maxReplicas: 40
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+  behavior:
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: twin-api }
+spec: { minAvailable: 2, selector: { matchLabels: { app: twin-api } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: twin-api }
+spec: { selector: { app: twin-api }, ports: [{ port: 80, targetPort: 8080 }] }

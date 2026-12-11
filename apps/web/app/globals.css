@@ -1,0 +1,16 @@
+:root { --bg:#F4EFE6; --card:#FFFDF8; --ink:#1F2A2E; --muted:#5C6B70; --accent:#2F6F5E; --line:#E2DACB; --warn:#B4532A; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 20px; display:flex; flex-direction:column; gap:16px; }
+h1 { font-size: 30px; line-height:1.2; margin: 0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+.muted { color: var(--muted); font-size: 15px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+button, .btn { font:inherit; border-radius:12px; border:1px solid var(--accent); background:var(--accent); color:#fff; padding:12px 18px; cursor:pointer; min-height:44px; text-decoration:none; display:inline-block; }
+button.ghost { background:transparent; color:var(--ink); border-color:var(--line); }
+button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); }
+button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+textarea { width:100%; min-height:96px; font:inherit; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+.clock { font-size:64px; font-weight:300; text-align:center; font-variant-numeric: tabular-nums; }
+.warn { color: var(--warn); font-weight:600; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }

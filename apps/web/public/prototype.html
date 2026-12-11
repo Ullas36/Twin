@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twin prototype</title>
+<meta name="claude:search" content="A clickable prototype of Twin, an AI body double for focused work. Start from a task, a pasted Jira or GitHub ticket, or a JEE chapter, get one tiny first step, then a small animated companion works beside you, checks in quietly, warns you before calendar hard stops, lets you pause and save your place, and writes a recap and progress summary. Includes a private on-device planning mode, a JEE mock-test mode, a Hinglish companion and a campus admin preview with anonymous sample data. Also called a focus timer, study buddy or virtual coworking app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: calm, warm, never bossy
+   IDEA two desks side by side under one lamp: yours, and your Twin's
+   PICTURE the lamp-lit desk with the companion, live state (working, paused, nudging, break, done)
+   COLOUR lamp yellow field, ink, one electric blue accent; night = lamp in a dark room
+   TYPE Outfit display + Inter text; Atkinson Hyperlegible as the easy-read option
+   LAYOUT laptop: desk 42% left, session card right; phone: title, slim desk band, session */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121318);--ink:light-dark(#16161a,#f1f0ec);--mute:light-dark(#4a4a55,#bdbcc6);--lamp:light-dark(#ffd84d,#3b3212);--lamp2:light-dark(#ffe58a,#4a3f17);--card:light-dark(#ffffff,#1b1c22);--line:light-dark(#dcdbd3,#33343d);--blue:light-dark(#2f5bff,#8aa2ff);--soft:light-dark(#f1f3ff,#20243a);--ft:Inter,system-ui,sans-serif;--fs:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html.easy{--ft:"Atkinson Hyperlegible",Verdana,sans-serif}
+html.big{--fs:19px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:var(--fs)/1.6 var(--ft);overflow-x:clip}
+html.easy body{letter-spacing:.01em;word-spacing:.08em;line-height:1.75}
+h1,h2,h3{font-family:Outfit,var(--ft);letter-spacing:-.02em;line-height:1.1;margin:0}
+html.easy h1,html.easy h2,html.easy h3{font-family:var(--ft);letter-spacing:0}
+h2:focus{outline:none}
+.top{padding:22px max(5vw,16px) 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+.top h1{font-size:clamp(32px,4vw,44px)}
+.top p{margin:0;color:var(--mute)}
+.app{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);margin:0 max(5vw,16px);border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--card)}
+.desk{background:radial-gradient(120% 90% at 50% 0%,var(--lamp2),var(--lamp) 60%);position:relative;min-height:480px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px}
+.bubble{position:absolute;top:22px;left:20px;right:20px;background:var(--card);color:var(--ink);border-radius:18px;padding:14px 16px;box-shadow:0 2px 0 rgba(0,0,0,.08);min-height:56px;transition:box-shadow .3s}
+.bubble.pulse{box-shadow:0 0 0 4px var(--blue)}
+.bubble::after{content:"";position:absolute;left:46%;bottom:-10px;border:10px solid transparent;border-top-color:var(--card);border-bottom:0}
+.bubble small{display:block;color:var(--mute);font-size:13px;margin-bottom:2px}
+.fig{position:relative;height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.status{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:14px;margin-top:8px;color:light-dark(#3d3510,#e9dfb5)}
+.side{padding:24px clamp(16px,3vw,34px);display:flex;flex-direction:column;gap:16px}
+.side h2{font-size:clamp(24px,2.6vw,30px)}
+.lbl{font-weight:600;font-size:15px;display:block}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;font:16px var(--ft);padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);border-color:var(--blue)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px var(--ft);min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+button.chip{min-height:40px;font-weight:500;border-radius:99px;padding:0 14px}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.x{min-height:32px;padding:0 10px;border-radius:99px;font-weight:500;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border-radius:99px;min-height:40px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.step{background:var(--soft);border-radius:16px;padding:18px}
+.step b{display:block;font:600 22px/1.25 Outfit,var(--ft)}
+html.easy .step b{font-family:var(--ft)}
+.step span{color:var(--mute);font-size:14px}
+.clock{font:700 clamp(44px,6vw,64px)/1 Outfit,var(--ft);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:99px;transition:width 1s linear}
+.later{margin:0;padding-left:20px;color:var(--mute)}
+.panel{border:2px solid var(--blue);border-radius:16px;padding:16px;background:var(--soft)}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px}
+.proj{display:grid;gap:8px}
+.proj button{text-align:left;padding:10px 14px;height:auto;line-height:1.35}
+.proj small{display:block;color:var(--mute);font-weight:400}
+.hide{display:none!important}
+.note{font-size:14px;color:var(--mute);margin:0}
+.pill{display:inline-block;background:var(--soft);border-radius:99px;padding:4px 12px;font-size:14px}
+.settings{border-top:1px solid var(--line);padding-top:14px}
+.settings summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.set{display:grid;gap:18px;margin-top:8px}
+.set label{display:flex;gap:8px;align-items:center;font-size:15px}
+.set input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);flex:none}
+.log li{margin:6px 0}
+.subj{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px}
+.subj .bar{height:8px}
+.subj .bar i{transition:none}
+.below{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:22px max(5vw,16px) 20px}
+.below h3{font-size:19px;margin-bottom:6px}
+.below p{margin:0;color:var(--mute);font-size:15px}
+.admin{margin:0 max(5vw,16px) 34px;border:1px solid var(--line);border-radius:22px;padding:22px clamp(16px,3vw,30px)}
+.admin summary{cursor:pointer;font:600 20px Outfit,var(--ft);min-height:44px;display:flex;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin:14px 0}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font:700 30px/1.1 Outfit,var(--ft);font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mute)}
+.hbar{display:grid;grid-template-columns:9em minmax(0,1fr) 4em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.hbar .bar{height:14px}
+.hbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes r{to{transform:rotate(360deg)}}
+#tw .arm{transform-origin:center;transform-box:fill-box}
+#tw.work .arm{animation:type .35s ease-in-out infinite alternate}
+#tw.work .arm2{animation-delay:.17s}
+@keyframes type{to{transform:translateY(-6px)}}
+#tw .lid{transform-origin:center;transform-box:fill-box;animation:blink 4s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(0)}96%{transform:scaleY(1)}}
+html.calm #tw *{animation:none!important}
+html.calm .desk{min-height:0}html.calm .fig{display:none}html.calm .bubble{position:relative;inset:auto;margin-bottom:8px}html.calm .bubble::after{display:none}
+html.calm .clock{display:none}
+html:not(.calm) .bar.tbar{display:none}
+@media(prefers-reduced-motion:reduce){#tw *{animation:none!important}.spin{animation:none}.bar i{transition:none}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.desk{min-height:300px}.fig{height:180px}.below{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.g2{grid-template-columns:minmax(0,1fr)}.hbar{grid-template-columns:6.5em minmax(0,1fr) 3.5em}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Twin</h1>
+  <p>Your AI body double. Tell it what you're avoiding, and it works beside you.</p>
+</header>
+
+<main class="app">
+  <section class="desk" aria-label="Your Twin">
+    <div class="bubble" id="bubble" aria-live="polite"><small id="who">Calm Librarian</small><span id="say">Hi. What's the thing you keep putting off? Start small, I'll sit with you.</span></div>
+    <div class="fig">
+      <svg id="tw" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+        <ellipse cx="200" cy="286" rx="150" ry="10" fill="rgba(0,0,0,.12)"/>
+        <rect x="40" y="232" width="320" height="16" rx="6" fill="#7a4f2a"/><rect x="40" y="232" width="320" height="5" rx="2" fill="#a46c3c"/>
+        <rect x="70" y="248" width="12" height="40" fill="#6a4423"/><rect x="318" y="248" width="12" height="40" fill="#6a4423"/>
+        <path d="M138 232c-6-70 26-118 62-118s68 48 62 118z" fill="#ff8a5c"/>
+        <path d="M240 140c18 22 26 52 22 92h-18c4-40-2-70-4-92z" fill="#e8693c"/>
+        <ellipse cx="185" cy="132" rx="14" ry="8" fill="#ffb08f" opacity=".7"/>
+        <circle cx="180" cy="160" r="9" fill="#fff"/><circle cx="220" cy="160" r="9" fill="#fff"/>
+        <circle id="p1" cx="182" cy="163" r="4.5" fill="#16161a"/><circle id="p2" cx="222" cy="163" r="4.5" fill="#16161a"/>
+        <rect class="lid" x="170" y="150" width="20" height="20" fill="#ff8a5c"/><rect class="lid" x="210" y="150" width="20" height="20" fill="#ff8a5c"/>
+        <path id="mouth" d="M190 184q10 7 20 0" stroke="#16161a" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="166" cy="180" r="6" fill="#ff6a6a" opacity=".35"/><circle cx="234" cy="180" r="6" fill="#ff6a6a" opacity=".35"/>
+        <path d="M150 232l10-44h80l10 44z" fill="#2b2d36"/><path d="M150 232h100l6 4H144z" fill="#4a4d5a"/><circle cx="200" cy="212" r="4" fill="#7d97ff"/>
+        <ellipse class="arm" cx="160" cy="226" rx="12" ry="8" fill="#e8693c"/><ellipse class="arm arm2" cx="240" cy="226" rx="12" ry="8" fill="#e8693c"/>
+        <g id="cup" class="hide"><rect x="282" y="206" width="26" height="26" rx="5" fill="#fff"/><path d="M308 212q12 0 12 9t-12 9" stroke="#fff" stroke-width="4" fill="none"/></g>
+        <g id="zz" class="hide" fill="#16161a" font-family="Outfit" font-weight="700"><text x="250" y="120" font-size="22">z</text><text x="268" y="100" font-size="16">z</text></g>
+        <rect x="62" y="222" width="34" height="10" rx="4" fill="#16161a"/><path d="M78 222L70 160" stroke="#16161a" stroke-width="5"/><path d="M52 168l34-26 14 22-38 12z" fill="#16161a"/>
+      </svg>
+    </div>
+    <div class="status"><span id="stateTxt">Waiting for your task</span><span id="daysTxt"></span></div>
+  </section>
+
+  <section class="side">
+    <div id="vStart">
+      <h2 tabindex="-1">What are you avoiding?</h2>
+      <p class="note" id="freeTxt" style="margin-top:6px"></p>
+      <div id="pickup" class="hide" style="margin-top:14px"><span class="lbl" id="pkL">Pick up where you left off</span><div class="proj" id="projList" role="group" aria-labelledby="pkL" style="margin-top:8px"></div></div>
+      <div class="tabs" role="tablist" aria-label="Start from" style="margin-top:16px">
+        <button role="tab" id="tbTask" aria-selected="true" aria-controls="sTask">A task</button>
+        <button role="tab" id="tbTicket" aria-selected="false" aria-controls="sTicket">Jira or GitHub ticket</button>
+        <button role="tab" id="tbJee" aria-selected="false" aria-controls="sJee">JEE prep</button>
+      </div>
+      <div id="sTask" role="tabpanel" aria-labelledby="tbTask" style="margin-top:12px">
+        <label class="lbl" for="task">The task</label>
+        <input id="task" type="text" maxlength="140" placeholder="e.g. Chapter 3 lit review" autocomplete="off" style="margin-top:6px">
+        <div class="chips" style="margin-top:10px" id="ex" role="group" aria-label="Examples"></div>
+      </div>
+      <div id="sTicket" role="tabpanel" aria-labelledby="tbTicket" class="hide" style="margin-top:12px">
+        <label class="lbl" for="ticket">Paste the ticket link, or its title and description</label>
+        <textarea id="ticket" placeholder="PAY-482 Checkout fails when coupon is expired&#10;Steps: apply expired coupon, click pay, 500 error" style="margin-top:6px"></textarea>
+        <p class="note" style="margin-top:6px">Twin reads only what you paste. The desktop app can also open the ticket through your own Jira or GitHub login.</p>
+      </div>
+      <div id="sJee" role="tabpanel" aria-labelledby="tbJee" class="hide" style="margin-top:12px">
+        <p class="pill" id="jeeCount"></p>
+        <div class="g2" style="margin-top:10px">
+          <div><label class="lbl" for="jSub">Subject</label><select id="jSub" style="margin-top:6px"></select></div>
+          <div><label class="lbl" for="jCh">Chapter</label><select id="jCh" style="margin-top:6px"></select></div>
+        </div>
+        <div style="margin-top:10px"><span class="lbl" id="jSrcL">Source</span><div class="chips" id="jSrc" role="group" aria-labelledby="jSrcL" style="margin-top:6px"></div></div>
+        <div style="margin-top:12px" id="jeeProg"></div>
+      </div>
+      <div style="margin-top:16px"><span class="lbl" id="stL">Your Twin's style</span><div class="row" style="margin-top:8px" id="styles" role="group" aria-labelledby="stL"></div></div>
+      <div style="margin-top:16px"><span class="lbl" id="lnL">How much time do you have?</span><div class="row" style="margin-top:8px" id="lens" role="group" aria-labelledby="lnL"></div></div>
+      <div class="row" style="margin-top:18px"><button class="go" id="bPlan">Give me the first step</button><button id="bLog">My progress</button></div>
+    </div>
+
+    <div id="vStep" class="hide">
+      <h2 tabindex="-1">Your first step</h2>
+      <div class="step" style="margin-top:14px"><b id="stepTxt"></b><span id="stepWhy"></span></div>
+      <div class="row" style="margin-top:14px"><button class="go" id="bStart">Start together</button><button id="bSmaller">Make it smaller</button><button id="bBack">Change task</button></div>
+      <details style="margin-top:14px"><summary class="note">Next steps (hidden so they don't overwhelm)</summary><ol class="later" id="later"></ol></details>
+    </div>
+
+    <div id="vWork" class="hide">
+      <h2 tabindex="-1" class="note" style="font:600 15px var(--ft)" id="workH">Working together</h2>
+      <div class="row" style="justify-content:space-between"><div class="clock" id="clock">25:00</div><div class="note" id="nextCheck"></div></div>
+      <div class="bar tbar" aria-hidden="true"><i id="barI"></i></div>
+      <div class="step"><span id="nowL">Now</span><b id="nowTxt"></b></div>
+      <div id="pCheck" class="panel hide" role="status"><strong id="ckTxt">Still on it?</strong><div class="row" style="margin-top:10px"><button class="go" id="cYes">Yes</button><button id="cNext">Done, next</button><button id="cStuck">I'm stuck</button></div></div>
+      <div id="pNudge" class="panel hide" role="status">
+        <strong id="nudgeTxt">Welcome back. We were on this step.</strong>
+        <div class="row" style="margin-top:10px"><button class="go" id="nBack">Back to it</button><button id="nWork">That was work</button><button id="nBreak">I need a break</button><button id="nStuck">I'm stuck</button></div>
+        <div id="nWorkRow" class="hide" style="margin-top:12px"><label class="lbl" for="nApp">Which app or site? Twin will count it as work from now on.</label><div class="row" style="margin-top:6px"><input id="nApp" type="text" maxlength="40" placeholder="e.g. Zotero, VS Code, PW app" style="flex:1 1 180px"><button class="go" id="nSave">Remember it</button></div></div>
+      </div>
+      <div id="pStop" class="panel hide" role="status"><strong id="stopTxt"></strong><p class="note" style="margin-top:6px">Finish the sentence you're on, then leave yourself a note for next time.</p><div class="row" style="margin-top:10px"><button class="go" id="sNote">Write my re-entry note</button><button id="sOk">Got it</button></div></div>
+      <div id="pHold" class="panel hide"><label class="lbl" for="holdNote">Saving your place. I was about to… (optional)</label><input id="holdNote" type="text" maxlength="120" placeholder="e.g. add the pricing number to bullet 2" style="margin-top:6px"><div class="row" style="margin-top:10px"><button class="go" id="hPause">Pause</button><button id="hCancel">Never mind</button></div></div>
+      <div id="pPaused" class="panel hide" role="status"><strong>Paused. Take your time.</strong><p class="note" id="pausedTxt" style="margin-top:6px"></p><div class="row" style="margin-top:10px"><button class="go" id="bResume2">I'm back</button></div></div>
+      <div id="pTime" class="panel hide" role="status"><strong id="timeTxt">Time's up. Keep going or wrap up?</strong><div class="row" style="margin-top:10px" id="timeBtns"><button class="go" id="t10">+10 min</button><button id="t25">+25 min</button><button id="tWrap">Wrap up</button></div></div>
+      <div class="row" id="workBtns"><button class="go" id="bDone">Done, next step</button><button id="bStuck">I'm stuck</button><button id="bHold">Hold on, interruption</button><button id="bAway">Going to a work app</button><button id="bBreak">Break</button><button id="bEnd">End</button></div>
+    </div>
+
+    <div id="vBreak" class="hide">
+      <h2 tabindex="-1">Break time. No guilt.</h2>
+      <div class="clock" id="bclock" style="margin:14px 0">5:00</div>
+      <p class="note">Stretch, water, a video, whatever. When you're back, Twin hands you an easy way in.</p>
+      <div class="row" style="margin-top:12px"><button class="go" id="bResume">I'm back</button></div>
+    </div>
+
+    <div id="vRecap" class="hide">
+      <h2 tabindex="-1">Here's what moved</h2>
+      <div id="mockScore" class="card hide" style="margin-top:14px"><label class="lbl" for="score">Mock test score (optional, stays on this device)</label><div class="row" style="margin-top:6px"><input id="score" type="number" min="-75" max="300" placeholder="out of 300" style="max-width:160px"><button id="bScore">Save score</button></div><p class="note" id="scoreTxt" style="margin-top:6px"></p></div>
+      <div class="card" style="margin-top:14px"><ul class="log" id="doneList"></ul><p class="note" id="mins"></p></div>
+      <div class="step" style="margin-top:14px"><span>Tomorrow starter, saved to this project</span><b id="tmr"></b></div>
+      <div class="row" style="margin-top:14px"><button class="go" id="bNew">Done for now</button><button id="bRead">Read aloud</button><button id="bCopy">Copy recap</button><button id="bLog2">My progress</button></div>
+    </div>
+
+    <div id="vLog" class="hide">
+      <h2 tabindex="-1">Your progress</h2>
+      <p class="note" style="margin:6px 0 12px">For a supervisor meeting, a parent, or just you. Only you decide who sees it. It never lists apps you opened.</p>
+      <label class="lbl" for="since">Since</label><input id="since" type="date" style="margin-top:6px;max-width:220px">
+      <div class="card" style="margin-top:12px"><p id="logSum" style="margin:0 0 8px;font-weight:600"></p><ul class="log" id="logList"></ul></div>
+      <div class="row" style="margin-top:12px"><button class="go" id="bLogCopy">Copy summary</button><button id="bLogBack">Back</button></div>
+    </div>
+
+    <details class="settings" id="settings">
+      <summary>Settings</summary>
+      <div class="set">
+        <div><span class="lbl">Privacy</span><label><input type="checkbox" id="oPriv"> Private mode: plan steps on this device only, nothing is sent to any AI</label><p class="note" style="margin-top:4px">The desktop app runs a local AI model (Ollama) for this, so private plans are as smart as cloud ones.</p></div>
+        <div><span class="lbl" id="ckL">Check-ins</span><div class="row" id="ckMode" role="group" aria-labelledby="ckL" style="margin-top:8px"></div><p class="note" style="margin-top:6px">Quiet pulse is the default. Twin waits if you've been typing in the last minute.</p></div>
+        <div><span class="lbl" id="calL">Hard stops today</span>
+          <ul class="log" id="evList" aria-labelledby="calL" style="margin:6px 0;padding-left:18px"></ul>
+          <div class="row"><label for="evT" class="note" style="flex:0 0 100%">Add one</label><input id="evT" type="time" style="max-width:130px"><input id="evS" type="text" maxlength="40" placeholder="e.g. Standup, school pickup" style="flex:1 1 140px"><button id="bEv">Add</button></div>
+          <div class="row" style="margin-top:8px"><label for="ics" class="note">Or import a calendar file (.ics) from Google, Outlook or Apple Calendar</label><input id="ics" type="file" accept=".ics,text/calendar"></div>
+          <p class="note" style="margin-top:6px">Twin warns you 8 minutes before each one. The file is read on this device only.</p></div>
+        <div><span class="lbl" id="wkL">Counts as work, never a nudge</span><div class="chips" id="workList" role="group" aria-labelledby="wkL" style="margin-top:8px"></div>
+          <div class="row" style="margin-top:8px"><label for="addWork" class="note" style="flex:0 0 100%">Add an app, site or YouTube channel</label><input id="addWork" type="text" maxlength="40" placeholder="e.g. Overleaf, YouTube: Physics Wallah" style="flex:1 1 160px"><button id="bAddWork">Add</button></div>
+          <p class="note" style="margin-top:6px">The desktop app matches these against window titles, so a Physics Wallah lecture counts as work and YouTube Shorts never does. In this web prototype, tap "Going to a work app" before you switch.</p></div>
+        <div><label class="lbl" for="jDate">JEE exam date</label><input id="jDate" type="date" style="max-width:200px;margin-top:6px"><p class="note" style="margin-top:4px">Default is JEE Main 2027 session 1, from 20 January 2027.</p></div>
+        <div><span class="lbl">Comfort</span>
+          <label><input type="checkbox" id="oBig"> Larger text</label>
+          <label><input type="checkbox" id="oEasy"> Easy-read font and spacing</label>
+          <label><input type="checkbox" id="oCalm"> Low stimulation: no character or ticking clock</label></div>
+        <div><span class="lbl">Prototype only</span><label><input type="checkbox" id="oDemo" checked> Demo speed (nudge after 10 s away, check-in every minute)</label></div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<section class="below">
+  <div><h3>What Twin sees here</h3><p>Only whether this tab is in view. No camera, no screenshots, no other apps. Leave the tab during a session and come back to see a nudge.</p></div>
+  <div><h3>What leaves your device</h3><p>Only the task or ticket text, sent to Claude to plan steps, and nothing at all in private mode. Projects, progress, calendar and scores stay in this browser.</p></div>
+  <div><h3>No shame, ever</h3><p>No streaks that reset and no distraction counts. Twin only counts the days you showed up.</p></div>
+</section>
+
+<details class="admin" id="admin">
+  <summary>Campus admin preview</summary>
+  <p class="note" style="margin-top:6px">What a university disability office would see. Sample data for a 600-seat pilot, not real students. No names, no tasks, no apps, no drift events, and any group under 10 students is hidden.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="g2" style="gap:24px">
+    <div><h3 style="font-size:17px;margin-bottom:8px">Weekly active students</h3><div id="wk"></div></div>
+    <div><h3 style="font-size:17px;margin-bottom:8px">By year of study</h3><div id="yr"></div><p class="note" style="margin-top:8px">Hidden groups have fewer than 10 students.</p></div>
+  </div>
+  <p class="note" style="margin-top:14px">Self-rated "I can start tasks" score comes from an opt-in survey at weeks 1 and 8, reported only as a campus average.</p>
+</details>
+<p class="note" style="padding:0 max(5vw,16px) 28px">Prototype of the desktop app. The real app also reads window titles and optional webcam presence, all on the device.</p>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const STYLES={"Calm Librarian":{hi:"Okay. Just this one step. I'm working on mine too.",check:s=>"Still on: "+s+"?",nudge:s=>"Welcome back. We were on: "+s,done:"Nice. That's started.",voice:"rounded"},
+"Hype Friend":{hi:"Let's go! Tiny step, then we ride the momentum.",check:s=>"How's "+s+" going?",nudge:s=>"Hey, you're back! We were on: "+s,done:"Yes! Look at you go.",voice:"airy"},
+"Dry Wit":{hi:"Fine. I'll pretend my spreadsheet is fascinating too.",check:s=>"Status report on "+s+"? Mine is going badly.",nudge:s=>"The internet will still be there. We were on: "+s,done:"Shockingly competent. Next.",voice:"glassy"},
+"Yaar (Hinglish)":{hi:"Chal yaar, bas ek chhota step. Main bhi apna kaam kar raha hoon.",check:s=>"Sab theek? Abhi bhi: "+s+"?",nudge:s=>"Wapas aa gaye! Hum yahan the: "+s,done:"Badhiya! Ho gaya start.",voice:"airy"},
+"Silent":{hi:"",check:s=>"Still on: "+s+"?",nudge:s=>"We were on: "+s,done:"",voice:"buttery"}};
+const EX=["Chapter 3 lit review","PRD feedback in 15 minutes","reply to the client email","fix the kerning on the logo"];
+const LENS=[["10 min",10],["15 min",15],["25 min",25],["50 min",50],["90 min",90],["Open",0]];
+const CKM=["Off","Quiet pulse","Text","Voice"];
+const DEFWORK=["VS Code","Terminal","GitHub","Jira","Zotero","Overleaf","PW app","YouTube: Physics Wallah","Read&Write"];
+const JEE={Physics:["Units and Measurements","Kinematics","Laws of Motion","Work, Energy and Power","Rotational Motion","Gravitation","Properties of Solids and Liquids","Thermodynamics","Kinetic Theory of Gases","Oscillations and Waves","Electrostatics","Current Electricity","Magnetic Effects of Current and Magnetism","Electromagnetic Induction and AC","Electromagnetic Waves","Optics","Dual Nature of Matter and Radiation","Atoms and Nuclei","Electronic Devices","Experimental Skills"],
+Chemistry:["Some Basic Concepts","Atomic Structure","Chemical Bonding","Chemical Thermodynamics","Solutions","Equilibrium","Redox and Electrochemistry","Chemical Kinetics","Classification and Periodicity","p-Block Elements","d- and f-Block Elements","Coordination Compounds","Purification and Characterisation","Basic Organic Principles","Hydrocarbons","Organic Compounds with Halogens","Organic Compounds with Oxygen","Organic Compounds with Nitrogen","Biomolecules","Practical Chemistry"],
+Mathematics:["Sets, Relations and Functions","Complex Numbers and Quadratics","Matrices and Determinants","Permutations and Combinations","Binomial Theorem","Sequences and Series","Limits, Continuity and Differentiability","Integral Calculus","Differential Equations","Coordinate Geometry","Three Dimensional Geometry","Vector Algebra","Statistics and Probability","Trigonometry"]};
+const JSRC=["PYQs","DPP","NCERT","Lecture","Mock test"];
+const KEY="twin-v2";
+let db={projects:{},sessions:[],work:DEFWORK.slice(),events:[],jee:{date:"2027-01-20",touched:{},scores:[]},set:{ck:"Quiet pulse",big:false,easy:false,calm:false,priv:false}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s){db=Object.assign(db,s);db.jee=Object.assign({date:"2027-01-20",touched:{},scores:[]},s.jee||{});db.events=s.events||[];db.set=Object.assign({ck:"Quiet pulse",priv:false},s.set||{})}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+let st={style:"Calm Librarian",len:25,src:"task",jsrc:"PYQs",mock:false,task:"",steps:[],i:0,done:[],start:0,left:0,total:0,away:0,awayWork:false,lastNudge:0,lastAct:0,tick:null,brk:null,nextCk:0,paused:false,warned:{}};
+let sample=null,tts=null;
+window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{});
+window.claude?.use?.("tts").then(t=>{tts=t;render()}).catch(()=>{});
+
+const views=["vStart","vStep","vWork","vBreak","vRecap","vLog"];
+const show=v=>{views.forEach(x=>$(x).classList.toggle("hide",x!==v));const h=$(v).querySelector("h2");if(h)h.focus({preventScroll:true})};
+const voiceOn=()=>db.set.ck==="Voice"&&tts&&!st.mock;
+const say=(t,speak)=>{$("say").textContent=t||"…";if(speak&&t&&voiceOn()){tts.speak(t,{voice:STYLES[st.style].voice}).catch(()=>{})}};
+const pose=p=>{const tw=$("tw");tw.classList.toggle("work",p==="work");$("cup").classList.toggle("hide",p!=="break");$("zz").classList.toggle("hide",p!=="paused");
+  const look=p==="nudge"?-5:0;$("p1").setAttribute("cx",182+look);$("p2").setAttribute("cx",222+look);
+  $("mouth").setAttribute("d",p==="happy"?"M186 182q14 14 28 0":p==="nudge"?"M192 186h16":"M190 184q10 7 20 0");
+  $("stateTxt").textContent={work:st.mock?"Mock test, silent":"Working beside you",nudge:"Saving your place",break:"On a break",paused:"Paused, holding your place",happy:"Session done",idle:"Waiting for your task"}[p]||""};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>ymd(new Date());
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+x:m+":"+x};
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+const demo=()=>$("oDemo").checked;
+const upcoming=()=>db.events.filter(e=>e.t>Date.now()).sort((a,b)=>a.t-b.t);
+
+const render=()=>{
+  $("styles").innerHTML=Object.keys(STYLES).map(s=>`<button class="chip" aria-pressed="${s===st.style}" data-s="${esc(s)}">${esc(s)}</button>`).join("");
+  $("lens").innerHTML=(st.src==="jee"&&st.jsrc==="Mock test"?[["3 hours",180]]:LENS).map(([l,v])=>`<button class="chip" aria-pressed="${v===st.len}" data-v="${v}">${l}</button>`).join("");
+  $("ckMode").innerHTML=CKM.filter(m=>m!=="Voice"||tts).map(m=>`<button class="chip" aria-pressed="${m===db.set.ck}" data-m="${m}">${m}</button>`).join("");
+  $("workList").innerHTML=db.work.map((w,k)=>`<button class="x" data-k="${k}" aria-label="Remove ${esc(w)}">${esc(w)} ✕</button>`).join("")||'<span class="note">Nothing yet</span>';
+  const ev=upcoming().filter(e=>ymd(new Date(e.t))===today());
+  $("evList").innerHTML=ev.length?ev.map(e=>`<li>${esc(hm(e.t))}: ${esc(e.s)}</li>`).join(""):'<li class="note">None added</li>';
+  const nx=upcoming()[0];
+  if(nx&&nx.t-Date.now()<8*3600e3){const free=Math.floor((nx.t-Date.now())/60000);$("freeTxt").textContent=`${esc(nx.s)} at ${hm(nx.t)}. You have about ${free} minutes.`}else $("freeTxt").textContent="";
+  const ps=Object.entries(db.projects).sort((a,b)=>b[1].t-a[1].t).slice(0,3);
+  $("pickup").classList.toggle("hide",!ps.length);
+  $("projList").innerHTML=ps.map(([n,p])=>`<button data-p="${esc(n)}">${esc(n)}<small>Next: ${esc(p.starter||p.step||"pick a first step")}</small></button>`).join("");
+  $("bRead").classList.toggle("hide",!tts);
+  const H=document.documentElement;H.classList.toggle("big",!!db.set.big);H.classList.toggle("easy",!!db.set.easy);H.classList.toggle("calm",!!db.set.calm);
+  $("oBig").checked=!!db.set.big;$("oEasy").checked=!!db.set.easy;$("oCalm").checked=!!db.set.calm;$("oPriv").checked=!!db.set.priv;$("jDate").value=db.jee.date;
+  $("bubble").setAttribute("aria-live",db.set.ck==="Voice"?"off":"polite");
+  const m=today().slice(0,7);const n=new Set(db.sessions.filter(s=>s.d.startsWith(m)).map(s=>s.d)).size;
+  $("daysTxt").textContent=n?n+(n===1?" day":" days")+" showed up this month":"";
+  const dd=Math.ceil((new Date(db.jee.date+"T09:00")-Date.now())/864e5);$("jeeCount").textContent=dd>0?dd+" days to JEE Main":"Exam date passed, set a new one in Settings";
+  $("jSrc").innerHTML=JSRC.map(s=>`<button class="chip" aria-pressed="${s===st.jsrc}" data-j="${s}">${s}</button>`).join("");
+  $("jeeProg").innerHTML=Object.keys(JEE).map(s=>{const t=Object.keys(db.jee.touched[s]||{}).length,all=JEE[s].length;return `<div class="subj"><span>${s}</span><div class="bar"><i style="width:${100*t/all}%"></i></div><span>${t}/${all}</span></div>`}).join("")+'<p class="note" style="margin-top:4px">Chapters you have worked on with Twin.</p>'};
+$("jSub").innerHTML=Object.keys(JEE).map(s=>`<option>${s}</option>`).join("");
+const fillCh=()=>{$("jCh").innerHTML=JEE[$("jSub").value].map(c=>`<option>${esc(c)}</option>`).join("")};fillCh();$("jSub").onchange=fillCh;
+$("ex").innerHTML=EX.map((e,k)=>`<button class="chip" data-k="${k}">${e}</button>`).join("");
+$("ex").onclick=e=>{const b=e.target.closest("button");if(b){$("task").value=EX[b.dataset.k];$("task").focus()}};
+const tabs={task:["tbTask","sTask"],ticket:["tbTicket","sTicket"],jee:["tbJee","sJee"]};
+Object.entries(tabs).forEach(([k,[b]])=>$(b).onclick=()=>{st.src=k;Object.entries(tabs).forEach(([k2,[b2,p2]])=>{$(b2).setAttribute("aria-selected",k2===k);$(p2).classList.toggle("hide",k2!==k)});
+  if(k==="jee"&&st.jsrc==="Mock test")st.len=180;else if(st.len===180)st.len=25;render()});
+$("jSrc").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.jsrc=b.dataset.j;st.len=st.jsrc==="Mock test"?180:(st.len===180?25:st.len);render()};
+$("styles").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.style=b.dataset.s;$("who").textContent=st.style;render();say(STYLES[st.style].hi||"Silent mode. I'll just sit here.")};
+$("lens").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.len=+b.dataset.v;render()};
+$("ckMode").onclick=e=>{const b=e.target.closest("button");if(!b)return;db.set.ck=b.dataset.m;save();render()};
+$("workList").onclick=e=>{const b=e.target.closest("button");if(!b)return;db.work.splice(+b.dataset.k,1);save();render()};
+const addWork=v=>{v=v.trim();if(v&&!db.work.some(w=>w.toLowerCase()===v.toLowerCase())){db.work.push(v);save();render()}};
+$("bAddWork").onclick=()=>{addWork($("addWork").value);$("addWork").value=""};
+$("addWork").onkeydown=e=>{if(e.key==="Enter"){addWork($("addWork").value);$("addWork").value=""}};
+["oBig","oEasy","oCalm","oPriv"].forEach(id=>$(id).onchange=()=>{db.set[{oBig:"big",oEasy:"easy",oCalm:"calm",oPriv:"priv"}[id]]=$(id).checked;save();render()});
+$("jDate").onchange=()=>{if($("jDate").value){db.jee.date=$("jDate").value;save();render()}};
+$("bEv").onclick=()=>{const t=$("evT").value,s=$("evS").value.trim()||"Hard stop";if(!t)return $("evT").focus();const [h,m]=t.split(":").map(Number);const d=new Date();d.setHours(h,m,0,0);
+  db.events.push({t:d.getTime(),s});save();render();$("evT").value="";$("evS").value=""};
+const parseICS=txt=>{const lines=txt.replace(/\r?\n[ \t]/g,"").split(/\r?\n/);const out=[];let cur=null;
+  for(const l of lines){if(l==="BEGIN:VEVENT")cur={};else if(l==="END:VEVENT"){if(cur&&cur.t)out.push(cur);cur=null}
+    else if(cur){const m=l.match(/^DTSTART[^:]*:(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+      if(m){const [_,Y,M,D,h="09",mi="00",s="00",z]=m;cur.t=z?Date.UTC(+Y,M-1,+D,+h,+mi,+s):new Date(+Y,M-1,+D,+h,+mi,+s).getTime()}
+      else if(l.startsWith("SUMMARY"))cur.s=l.slice(l.indexOf(":")+1).replace(/\\,/g,",").slice(0,60)}}
+  return out};
+$("ics").onchange=async()=>{const f=$("ics").files[0];if(!f)return;const ev=parseICS(await f.text()).filter(e=>e.t>Date.now()&&e.t<Date.now()+7*864e5);
+  db.events=db.events.filter(e=>e.t>Date.now()).concat(ev.map(e=>({t:e.t,s:e.s||"Event"})));save();render();say(ev.length?`Imported ${ev.length} events for the next 7 days. I'll warn you before each.`:"No upcoming events found in that file.")};
+$("projList").onclick=e=>{const b=e.target.closest("button");if(!b)return;const n=b.dataset.p,p=db.projects[n];
+  if(p&&p.steps&&p.steps.length){st.task=n;st.mock=false;st.steps=p.steps.slice();st.i=Math.min(p.i||0,st.steps.length-1);if(p.starter)st.steps.splice(st.i,0,p.starter);st.done=[];renderStep("Picking up where you left off.");show("vStep");say("Welcome back to "+n+". Here's your way in.",true)}else{$("task").value=n;plan()}};
+
+const parseTicket=t=>{const g=t.match(/github\.com\/([\w.-]+\/[\w.-]+)\/(issues|pull)\/(\d+)/),j=t.match(/\b([A-Z][A-Z0-9]+-\d+)\b/);
+  const lines=t.split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^https?:\/\//.test(x));let title=(lines[0]||"").replace(/\b[A-Z][A-Z0-9]+-\d+\b[:\s-]*/,"").slice(0,90);
+  const key=g?g[1]+"#"+g[3]:j?j[1]:"";const kind=g&&g[2]==="pull"?"PR":"ticket";return{key,title:title||(key?"":"the ticket"),kind,body:t.slice(0,1500)}};
+const localPlan=t=>{const x=t.toLowerCase();let o;
+  if(st.src==="ticket"){const k=parseTicket(t);const br=(k.key||"fix").replace(/[^\w]+/g,"-").toLowerCase();
+    o=k.kind==="PR"?["Check out the PR branch and read the first changed file","Run the tests locally","Leave one comment on the riskiest change","Approve or request changes with a summary"]:[`Create branch ${br} and reproduce: ${k.title||"the bug"}`.slice(0,90),"Write a failing test that shows it","Find the function the error points to and fix one thing","Run the tests, then write the PR description"]}
+  else if(st.src==="jee"){const ch=$("jCh").value;o=st.jsrc==="Mock test"?["Clear the desk, keep only paper, pen and water","Do a first pass: answer only questions you're sure of","Second pass: attempt the ones you half know","Last 15 minutes: check bubbles and units"]:
+    st.jsrc==="PYQs"?[`Open ${ch} PYQs and read only question 1`,"Write what is given and what is asked","Attempt questions 1 to 5, even badly","Check solutions and mark the ones you missed"]:
+    st.jsrc==="DPP"?[`Open today's ${ch} DPP and do question 1`,"Do the next 4 without looking at answers","Check and circle the wrong ones","Redo one circled question"]:
+    st.jsrc==="NCERT"?[`Open NCERT ${ch} and read the first page`,"Write the 3 key formulas or terms","Do the first in-text question","Read the next section"]:
+    [`Open the ${ch} lecture and set speed to 1.25x`,"Write the first formula or idea you hear","Pause after 15 minutes and summarise in 2 lines","Do one practice question on it"]}
+  else if(/test|bug|fix|code|deploy|branch/.test(x))o=["Run the failing test and read the first error line","Find the function named in that error","Add one log line or breakpoint there","Change one thing and rerun the test"];
+  else if(/thesis|essay|intro|write|report|chapter|review|blog|prd|feedback/.test(x))o=["Open the document and type one messy sentence about it","List three bullet points this part must cover","Turn the first bullet into two plain sentences","Read it once out loud and fix one thing"];
+  else if(/slide|deck|presentation/.test(x))o=["Open the deck and type just the title of that slide","Write the one key point it must make","Add one supporting line or number","Pick an image or chart placeholder"];
+  else if(/email|reply|message|mail/.test(x))o=["Open the email and type 'Hi' plus their name","Write one sentence answering their main question","Add the next step or a date","Read once and hit send"];
+  else o=["Open whatever you need and just look at it for one minute","Write down the very first physical action","Do only that action","Decide the next smallest piece"];
+  return{steps:o,why:db.set.priv?"Planned on this device. Nothing was sent anywhere.":"Small enough to start in under two minutes."}};
+const plan=async()=>{let t,ctx="";
+  if(st.src==="ticket"){const raw=$("ticket").value.trim();if(!raw){$("ticket").focus();say("Paste a ticket link or its title first.");return}const k=parseTicket(raw);t=(k.key?k.key+" ":"")+(k.title||"");ctx=" It is a software "+k.kind+". Ticket text: "+k.body;st.mock=false}
+  else if(st.src==="jee"){t="JEE "+$("jSub").value+": "+$("jCh").value+" ("+st.jsrc+")";if(st.jsrc==="Mock test")t="JEE full mock test";ctx=" The student is preparing for JEE Main in India.";st.mock=st.jsrc==="Mock test"}
+  else{t=$("task").value.trim();st.mock=false;if(!t){$("task").focus();say("Type anything, even one word. That's the first step.");return}}
+  st.task=t;const b=$("bPlan");b.innerHTML='<span class="spin"></span>Planning…';b.disabled=true;let r=null;
+  if(sample&&!db.set.priv){try{r=await sample.json(`You are Twin, an AI body double for someone who procrastinates (often ADHD). Task they are avoiding: "${t}".${ctx} They have ${st.len?st.len+" minutes":"open-ended time"}. Return JSON {"steps":[4 strings],"why":string}. steps[0] must be a concrete physical action doable in under 2 minutes, starting with a verb, specific to the task (for code: name the command or file action). Each later step slightly bigger. Max 14 words each. why: one warm sentence, no shame, no "should". Tone: ${st.style}${st.style.startsWith("Yaar")?", written in casual Hinglish":""}.`,{modelTier:"quick"});if(!r||!Array.isArray(r.steps)||!r.steps.length)r=null}catch(e){r=null}}
+  if(!r)r=localPlan(st.src==="ticket"?$("ticket").value:t);
+  st.steps=r.steps.map(String).slice(0,6);st.i=0;st.done=[];b.textContent="Give me the first step";b.disabled=false;
+  if(st.src==="jee"&&!st.mock){const s=$("jSub").value;(db.jee.touched[s]=db.jee.touched[s]||{})[$("jCh").value]=1;save()}
+  renderStep(r.why||"");show("vStep");say(st.mock?"Mock test mode. I'll stay completely silent for 3 hours. You've got this.":STYLES[st.style].hi,true)};
+const renderStep=why=>{$("stepTxt").textContent=st.steps[st.i];$("stepWhy").textContent=why;$("later").innerHTML="";
+  st.steps.slice(st.i+1).forEach(s=>{const li=document.createElement("li");li.textContent=s;$("later").appendChild(li)})};
+const smaller=async cb=>{const cur=st.steps[st.i];let s=null;
+  if(sample&&!db.set.priv){try{const r=await sample.json(`Split this step into a smaller first action doable in 60 seconds. Step: "${cur}". Overall task: "${st.task}". Return JSON {"step":string}, max 12 words, starts with a verb.`,{modelTier:"quick"});s=r&&r.step?String(r.step):null}catch(e){}}
+  if(!s)s="Just open what you need for: "+cur.charAt(0).toLowerCase()+cur.slice(1);
+  st.steps.splice(st.i,0,s);cb&&cb()};
+$("bPlan").onclick=plan;$("task").onkeydown=e=>{if(e.key==="Enter")plan()};
+$("bSmaller").onclick=()=>{$("bSmaller").disabled=true;smaller(()=>{renderStep("Even smaller. That's how starting works.");$("bSmaller").disabled=false})};
+$("bBack").onclick=()=>{show("vStart");pose("idle")};
+
+const panels=["pCheck","pNudge","pHold","pPaused","pTime","pStop"];
+const panel=p=>{panels.forEach(x=>$(x).classList.toggle("hide",x!==p));$("workBtns").classList.toggle("hide",p==="pPaused"||p==="pHold"||p==="pTime")};
+const saveProject=()=>{if(!st.task||st.mock)return;db.projects[st.task]=Object.assign(db.projects[st.task]||{},{steps:st.steps,i:st.i,step:st.steps[st.i],t:Date.now()});save()};
+const ckEvery=()=>demo()?60:600,awayLimit=()=>demo()?10:90,nudgeGap=()=>demo()?30:300;
+const startWork=keep=>{if(!st.start)st.start=Date.now();if(!keep){st.left=st.len*60;st.total=st.left}st.nextCk=Date.now()+ckEvery()*1000;st.paused=false;
+  $("nowTxt").textContent=st.steps[st.i];$("nowL").textContent=st.mock?"Mock test: silent, no check-ins":"Now";["bStuck","bAway","bHold"].forEach(id=>$(id).classList.toggle("hide",st.mock));
+  panel(null);show("vWork");pose("work");say(st.mock?"":STYLES[st.style].hi||"",false);saveProject();
+  clearInterval(st.tick);st.tick=setInterval(tick,1000);tick()};
+const tick=()=>{if(st.paused)return;
+  if(st.len){st.left--;$("clock").textContent=fmt(st.left);$("barI").style.width=(100*(1-st.left/st.total))+"%";
+    if(st.left<=0){clearInterval(st.tick);$("timeTxt").textContent=st.mock?"Time's up. Pens down.":"Time's up. Keep going or wrap up?";$("t10").classList.toggle("hide",st.mock);$("t25").classList.toggle("hide",st.mock);panel("pTime");pose("happy");say(st.mock?"Pens down. Let's see how it went.":"Time's up. Keep going if you're in the zone.",true);return}}
+  else{$("clock").textContent=fmt((Date.now()-st.start)/1000);$("barI").style.width="100%"}
+  const nx=upcoming()[0];if(nx&&nx.t-Date.now()<=8*60000&&!st.warned[nx.t]){st.warned[nx.t]=1;$("stopTxt").textContent=`${nx.s} at ${hm(nx.t)}, about ${Math.max(1,Math.round((nx.t-Date.now())/60000))} minutes away.`;panel("pStop");say("Heads up: "+nx.s+" soon.",true)}
+  if(st.mock){$("nextCheck").textContent="Silent";return}
+  const c=(st.nextCk-Date.now())/1000;$("nextCheck").textContent=db.set.ck==="Off"?"Check-ins off":"Next check-in in "+fmt(c);
+  if(c<=0){if(Date.now()-st.lastAct<60000){st.nextCk=Date.now()+30000;return}
+    st.nextCk=Date.now()+ckEvery()*1000;if(db.set.ck==="Off")return;
+    const m=STYLES[st.style].check(st.steps[st.i]);$("ckTxt").textContent=m;
+    if(db.set.ck==="Quiet pulse"){$("bubble").classList.add("pulse");$("say").textContent=st.style.startsWith("Yaar")?"Sab theek?":"Still on it?";setTimeout(()=>$("bubble").classList.remove("pulse"),4000)}
+    else{panel("pCheck");say(m,true)}}};
+document.addEventListener("keydown",e=>{if(!$("vWork").classList.contains("hide")&&e.target.tagName!=="BUTTON")st.lastAct=Date.now()});
+$("bStart").onclick=()=>startWork(false);
+const next=()=>{st.done.push(st.steps[st.i]);st.i++;if(st.i>=st.steps.length)st.steps.push("Decide the next smallest piece of "+st.task);
+  $("nowTxt").textContent=st.steps[st.i];panel(null);if(!st.mock){pose("happy");say(STYLES[st.style].done||"",true)}saveProject();setTimeout(()=>{if(!$("vWork").classList.contains("hide")&&!st.paused)pose("work")},1400)};
+$("bDone").onclick=next;$("cNext").onclick=next;$("cYes").onclick=()=>{panel(null);say("Great. I'm right here.",false)};
+const stuck=()=>{say("Okay, let's shrink it.",false);smaller(()=>{$("nowTxt").textContent=st.steps[st.i];panel(null);pose("work");say("Smaller version is up. Just that.",true);saveProject()})};
+$("bStuck").onclick=stuck;$("nStuck").onclick=stuck;$("cStuck").onclick=stuck;
+const hold=()=>{panel("pHold");$("holdNote").value="";$("holdNote").focus()};
+$("bHold").onclick=hold;$("sNote").onclick=hold;$("sOk").onclick=()=>panel(null);
+$("hCancel").onclick=()=>panel(null);
+const pause=()=>{st.paused=true;const n=$("holdNote").value.trim();st.holdNote=n;if(n&&db.projects[st.task])db.projects[st.task].note=n;save();
+  $("pausedTxt").textContent="You were on: "+st.steps[st.i]+(n?". You were about to: "+n:"");panel("pPaused");pose("paused");say("Go handle it. Your place is saved.",true)};
+$("hPause").onclick=pause;$("holdNote").onkeydown=e=>{if(e.key==="Enter")pause()};
+$("bResume2").onclick=()=>{st.paused=false;panel(null);pose("work");st.nextCk=Date.now()+ckEvery()*1000;say("Welcome back. "+(st.holdNote?"You were about to: "+st.holdNote:"We were on: "+st.steps[st.i]),true)};
+$("bAway").onclick=()=>{st.awayWork=true;say("Got it. Go do the work there, no nudges.",false)};
+const more=m=>{st.left=m*60;st.total=m*60;panel(null);pose("work");clearInterval(st.tick);st.tick=setInterval(tick,1000)};
+$("t10").onclick=()=>more(10);$("t25").onclick=()=>more(25);$("tWrap").onclick=()=>end();
+const toBreak=()=>{clearInterval(st.tick);let b=demo()?60:300;st.keep=st.left;show("vBreak");pose("break");say("Break's yours. I'll keep your place.",true);
+  $("bclock").textContent=fmt(b);clearInterval(st.brk);st.brk=setInterval(()=>{b--;$("bclock").textContent=fmt(b);if(b<=0){clearInterval(st.brk);say("Break's up whenever you're ready. Easy way in: re-read your last line.",true)}},1000)};
+$("bBreak").onclick=toBreak;$("nBreak").onclick=toBreak;
+$("bResume").onclick=()=>{clearInterval(st.brk);st.left=st.keep;startWork(true);say("Welcome back. Easy way in: "+st.steps[st.i],true)};
+$("nBack").onclick=()=>{panel(null);pose("work");say("Back on it. I'm right here.",false)};
+$("nWork").onclick=()=>{$("nWorkRow").classList.remove("hide");$("nApp").focus()};
+const saveApp=()=>{addWork($("nApp").value);$("nApp").value="";$("nWorkRow").classList.add("hide");panel(null);pose("work");say("Noted. That counts as work now, I won't nudge for it.",false)};
+$("nSave").onclick=saveApp;$("nApp").onkeydown=e=>{if(e.key==="Enter")saveApp()};
+
+document.addEventListener("visibilitychange",()=>{if($("vWork").classList.contains("hide")||st.paused||st.mock)return;
+  if(document.hidden){st.away=Date.now();return}
+  const gone=(Date.now()-st.away)/1000,wasWork=st.awayWork;st.awayWork=false;
+  if(wasWork){if(st.away)say("Welcome back from work mode. Still on: "+st.steps[st.i],false);st.away=0;return}
+  if(st.away&&gone>=awayLimit()&&Date.now()-st.lastNudge>nudgeGap()*1000){st.lastNudge=Date.now();
+    const m=STYLES[st.style].nudge(st.steps[st.i]);$("nudgeTxt").textContent=m;$("nWorkRow").classList.add("hide");panel("pNudge");pose("nudge");say(m,true)}
+  st.away=0});
+
+const end=async()=>{clearInterval(st.tick);clearInterval(st.brk);
+  const mins=Math.max(1,Math.round((Date.now()-st.start)/60000));
+  db.sessions.push({d:today(),task:st.task,mins,done:st.done.slice()});
+  const nextStep=st.steps[st.i];let t=st.mock?"Review the 3 questions you lost most marks on":nextStep?"Open "+st.task+" and "+nextStep.charAt(0).toLowerCase()+nextStep.slice(1):"Open your work and re-read the last thing you wrote";
+  if(!st.mock)db.projects[st.task]=Object.assign(db.projects[st.task]||{},{steps:st.steps,i:st.i,step:nextStep,starter:t,t:Date.now()});save();render();
+  show("vRecap");pose("happy");$("doneList").innerHTML="";$("mockScore").classList.toggle("hide",!st.mock);$("scoreTxt").textContent="";
+  (st.done.length?st.done:[st.mock?"You sat the full mock. That's real exam practice.":"You started. That's the hard part."]).forEach(s=>{const li=document.createElement("li");li.textContent=s;$("doneList").appendChild(li)});
+  $("mins").textContent=mins+(mins===1?" minute":" minutes")+" with Twin on: "+st.task;$("tmr").textContent=t;say("Good session. Here's your starter for tomorrow.",true);
+  if(sample&&!db.set.priv&&!st.mock){try{const r=await sample.json(`Write a "tomorrow starter" for someone who worked on "${st.task}". Done: ${JSON.stringify(st.done)}. Next planned: "${nextStep||""}". Return JSON {"starter":string}: one concrete first action for tomorrow, under 16 words, verb first, warm, no shame.`,{modelTier:"quick"});
+    if(r&&r.starter){$("tmr").textContent=String(r.starter);db.projects[st.task].starter=String(r.starter);save();render()}}catch(e){}}
+  st.start=0};
+$("bEnd").onclick=end;
+$("bScore").onclick=()=>{const v=parseFloat($("score").value);if(isNaN(v))return $("score").focus();db.jee.scores.push({d:today(),v});save();const s=db.jee.scores.slice(-5).map(x=>x.v);$("scoreTxt").textContent="Last mocks: "+s.join(", ")+" out of 300."};
+$("bRead").onclick=()=>{if(!tts)return;const txt="Here's what moved. "+[...$("doneList").children].map(l=>l.textContent).join(". ")+". Tomorrow starter: "+$("tmr").textContent;tts.speak(txt,{voice:STYLES[st.style].voice}).catch(()=>{})};
+const copy=(txt,btn,label)=>{navigator.clipboard?.writeText(txt).then(()=>{btn.textContent="Copied"},()=>{btn.textContent="Copy failed"});setTimeout(()=>btn.textContent=label,1800)};
+$("bCopy").onclick=()=>copy((st.src==="ticket"?"### Twin session on "+st.task+"\n**Done**\n- ":"Twin recap: "+st.task+"\nDone:\n- ")+[...$("doneList").children].map(l=>l.textContent).join("\n- ")+(st.src==="ticket"?"\n\n**Next:** ":"\nTomorrow: ")+$("tmr").textContent,$("bCopy"),"Copy recap");
+$("bNew").onclick=()=>{st.task="";$("task").value="";render();show("vStart");pose("idle");say("Ready when you are. Pick up a project or start a new one.")};
+
+const weekAgo=()=>{const d=new Date();d.setDate(d.getDate()-7);return ymd(d)};
+const logText=()=>{const since=$("since").value||weekAgo();const ss=db.sessions.filter(s=>s.d>=since);
+  const mins=ss.reduce((a,s)=>a+s.mins,0),days=new Set(ss.map(s=>s.d)).size,by={};
+  ss.forEach(s=>{(by[s.task]=by[s.task]||{m:0,done:[]}).m+=s.mins;by[s.task].done.push(...s.done)});
+  return{sum:ss.length?`${days} ${days===1?"day":"days"} showed up, ${ss.length} ${ss.length===1?"session":"sessions"}, ${mins} minutes since ${since}`:"No sessions since "+since+" yet. Your first one will show up here.",by}};
+const renderLog=()=>{const {sum,by}=logText();$("logSum").textContent=sum;$("logList").innerHTML="";
+  Object.entries(by).forEach(([t,v])=>{const li=document.createElement("li");const nx=db.projects[t]&&db.projects[t].starter;
+    li.textContent=t+": "+v.m+" min"+(v.done.length?". Moved: "+v.done.slice(-3).join("; "):"")+(nx?". Next: "+nx:"");$("logList").appendChild(li)});
+  if(db.jee.scores.length){const li=document.createElement("li");li.textContent="JEE mock scores: "+db.jee.scores.slice(-5).map(x=>x.v).join(", ")+" out of 300";$("logList").appendChild(li)}};
+const openLog=()=>{if(!$("since").value)$("since").value=weekAgo();renderLog();show("vLog")};
+$("bLog").onclick=openLog;$("bLog2").onclick=openLog;$("since").onchange=renderLog;
+$("bLogBack").onclick=()=>{show("vStart");pose("idle")};
+$("bLogCopy").onclick=()=>{const {sum,by}=logText();copy("Twin progress: "+sum+"\n"+Object.entries(by).map(([t,v])=>"- "+t+": "+v.m+" min"+(v.done.length?" (moved: "+v.done.join("; ")+")":"")).join("\n"),$("bLogCopy"),"Copy summary")};
+
+// campus admin preview: sample aggregate data, groups under 10 suppressed
+const K=[["412","seats activated of 600"],["268","weekly active students"],["3.4","sessions per active student per week"],["+0.9","change in self-rated task starting, 1 to 5 scale"]];
+$("kpis").innerHTML=K.map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+const WK=[120,188,231,244,259,262,255,268];const mx=Math.max(...WK);
+$("wk").innerHTML=WK.map((v,i)=>`<div class="hbar"><span>Week ${i+1}</span><div class="bar"><i style="width:${100*v/mx}%"></i></div><em>${v}</em></div>`).join("");
+const YR=[["First year",96],["Second year",71],["Third year",58],["Final year",37],["Postgraduate",6]];const my=Math.max(...YR.map(y=>y[1]));
+$("yr").innerHTML=YR.map(([l,v])=>`<div class="hbar"><span>${l}</span><div class="bar"><i style="width:${v<10?0:100*v/my}%"></i></div><em>${v<10?"hidden":v}</em></div>`).join("");
+
+if(!db.sessions.length){try{const old=JSON.parse(localStorage.getItem("twin-days")||"[]");old.forEach(d=>db.sessions.push({d,task:"Earlier session",mins:0,done:[]}))}catch(e){}}
+render();pose("idle");
+}
+</script>
+</body>
+</html>
