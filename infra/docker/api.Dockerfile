@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 RUN corepack enable
 WORKDIR /repo
 
@@ -13,7 +13,7 @@ COPY services/api services/api
 RUN pnpm --filter @twin/core build && pnpm --filter @twin/api build \
  && pnpm --filter @twin/api deploy --prod --legacy /out
 
-FROM node:22-alpine AS run
+FROM node:25-alpine AS run
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out ./
