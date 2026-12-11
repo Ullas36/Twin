@@ -1,15 +1,8 @@
-import Constants from "expo-constants";
-import * as SecureStore from "expo-secure-store";
 import type { CalendarEvent, Plan, Ticket } from "@twin/core";
-
-const BASE = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? "http://localhost:8080";
-const TOKEN = "twin.token";
-
-export const setToken = (t: string) => SecureStore.setItemAsync(TOKEN, t);
-export const clearToken = () => SecureStore.deleteItemAsync(TOKEN);
+import { API_URL as BASE, currentTokens } from "./auth";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await SecureStore.getItemAsync(TOKEN);
+  const token = (await currentTokens())?.accessToken;
   if (!token) throw new Error("signed out");
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 10_000);

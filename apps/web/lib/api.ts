@@ -1,12 +1,9 @@
 import type { CalendarEvent, Plan } from "@twin/core";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
-
-/** Token comes from the identity provider (Supabase / Auth0 / campus SSO). Stored in memory + sessionStorage only. */
-export const getToken = () => (typeof window === "undefined" ? null : sessionStorage.getItem("twin.token"));
+import { API_URL as BASE, currentTokens } from "./auth";
 
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
+  const token = (await currentTokens())?.accessToken;
   if (!token) throw new Error("signed out");
   const r = await fetch(BASE + path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
   if (!r.ok) throw new Error(`${path} ${r.status}`);
