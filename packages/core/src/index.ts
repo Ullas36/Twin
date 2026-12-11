@@ -7,3 +7,4 @@ export * from "./session.js";
 export * from "./privacy.js";
 export * from "./jee.js";
 export * from "./auth.js";
+export * from "./companion.js";
