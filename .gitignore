@@ -10,3 +10,5 @@ coverage/
 !.env.example
 .DS_Store
 *.tsbuildinfo
+dist-web/
+dist-demo/
