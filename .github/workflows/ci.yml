@@ -84,8 +84,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @twin/e2e build:stack
       - run: pnpm --filter @twin/api migrate
-      - run: pnpm --filter @twin/e2e exec playwright install --with-deps chromium
+      # GitHub's runner image ships Google Chrome; using it avoids an apt-get step that can break on mirror outages.
       - run: pnpm --filter @twin/e2e agents
+        env: { CHROME_PATH: /usr/bin/google-chrome }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: agents-report, path: e2e/playwright-report, retention-days: 7 }
