@@ -7,7 +7,8 @@ import { z } from "zod";
 import client from "prom-client";
 import { aggregate, nextHardStop, parseTicket, planWithFallback, ticketSteps, type CalendarEvent, type PlanProvider } from "@twin/core";
 import type { Config } from "./config.js";
-import { makeAuth } from "./auth.js";
+import { devToken, makeAuth } from "./auth.js";
+import { createHash } from "node:crypto";
 import { TokenVault } from "./crypto.js";
 import type { Provider, Store } from "./store/types.js";
 import { providers, enabled } from "./integrations/providers.js";
@@ -65,6 +66,18 @@ export async function buildApp({ config, store, fetch: f = fetch, planners }: De
     try { await store.ping(); return { ok: true }; } catch { return reply.code(503).send({ ok: false }); }
   });
   app.get("/metrics", async (_req, reply) => reply.type(registry.contentType).send(await registry.metrics()));
+
+  // ---- dev sign-in (local only) ------------------------------------------
+  // Lets the phone and web apps sign in against a local API without a Supabase project.
+  // Never registered in production or when a real identity provider (JWKS) is configured.
+  if (config.NODE_ENV !== "production" && !config.JWT_JWKS_URL && config.JWT_SECRET) {
+    const secret = config.JWT_SECRET;
+    app.post("/v1/dev/session", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req) => {
+      const { name } = z.object({ name: z.string().trim().min(1).max(40) }).parse(req.body);
+      const userId = "dev-" + createHash("sha256").update(name.toLowerCase()).digest("hex").slice(0, 12);
+      return { token: await devToken(secret, userId), userId, expiresIn: 3600 };
+    });
+  }
 
   // ---- planning -----------------------------------------------------------
   const PlanBody = z.object({ task: z.string().min(1).max(2000), kind: z.enum(["task", "ticket"]).default("task") });
